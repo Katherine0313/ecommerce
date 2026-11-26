@@ -503,7 +503,10 @@ async def chat_stream(
         # 12. 产出最终回复
         if final_state.get("need_summary"):
             # 工具已执行：流式汇总（bind_tools 的完整消息已在 state 里）
-            summary_messages = list(final_state["messages"]) + [HumanMessage(content=SUMMARY_RULES)]
+            # 显式带上用户原问题：模型偶发把笼统提问误判成「没有具体问题」而拒绝作答
+            summary_messages = list(final_state["messages"]) + [
+                HumanMessage(content=f"{SUMMARY_RULES}\n用户原问题：{message}")
+            ]
             # 模型偶发只返回空内容（尤其带 ToolMessage 时），空回答重试一次，仍空则给兜底话术，
             # 避免前端气泡空白、看起来像"AI 消失了"
             for attempt in range(2):

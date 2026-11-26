@@ -43,9 +43,9 @@ class Settings:
     # 与 Java 服务共用同一个 JWT_SECRET，只校验不签发
     jwt_secret: str = _env("JWT_SECRET", "")
     # 每用户限流：短窗口 + 每日总量
-    rate_limit_window_seconds: int = int(_env("AI_RATE_WINDOW_SECONDS", "600"))
-    rate_limit_per_window: int = int(_env("AI_RATE_PER_WINDOW", "20"))
-    rate_limit_per_day: int = int(_env("AI_RATE_PER_DAY", "100"))
+    rate_limit_window_seconds: int = int(_env("AI_RATE_WINDOW_SECONDS", "900"))
+    rate_limit_per_window: int = int(_env("AI_RATE_PER_WINDOW", "100"))
+    rate_limit_per_day: int = int(_env("AI_RATE_PER_DAY", "2000"))
     # 整条回复的超时，必须小于前端 60s 看门狗
     stream_total_timeout_seconds: float = float(_env("AI_STREAM_TOTAL_TIMEOUT", "55"))
 
@@ -74,7 +74,7 @@ class Settings:
     # 生成图落盘目录：与 Java UploadServiceImpl 的 upload/image/ 约定平级，url 前缀对应 /image/**
     ai_image_dir: str = _env("AI_IMAGE_DIR", "upload/image/ai")
     # 同一运营每分钟生图次数上限
-    image_rate_per_minute: int = int(_env("AI_IMAGE_RATE_PER_MINUTE", "5"))
+    image_rate_per_minute: int = int(_env("AI_IMAGE_RATE_PER_MINUTE", "20"))
 
 
 settings = Settings()
