@@ -21,6 +21,13 @@ public final class CacheTtl {
     /** 下单幂等键存活时长（覆盖待付款超时 30 分钟及用户中途退出重进） */
     public static final Duration ORDER_IDEMPOTENCY = Duration.ofHours(24);
 
+    // ==================== 优惠券秒杀 ====================
+
+    /** 秒杀排队结果保留时长：前端轮询窗口 + 事后排查 */
+    public static final Duration SECKILL_RESULT = Duration.ofHours(24);
+    /** 秒杀库存 key 在活动结束后的保留时长（补偿与对账需要，不能一结束就删） */
+    public static final Duration SECKILL_STOCK_GRACE = Duration.ofDays(1);
+
     // ==================== 后台管理端 ====================
 
     /** 图形验证码有效期 */

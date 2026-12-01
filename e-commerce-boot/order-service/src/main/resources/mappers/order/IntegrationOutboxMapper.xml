@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="ecommerce.order.mapper.IntegrationOutboxMapper">
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO integration_outbox
+            (event_id, event_type, aggregate_id, order_status, payload, status, retry_count,
+             next_retry_time, last_error, create_time, update_time)
+        VALUES
+            (#{eventId}, #{eventType}, #{aggregateId}, #{orderStatus}, #{payload}, 'PENDING', 0,
+             NULL, NULL, #{createTime}, #{updateTime})
+    </insert>
+
+    <select id="listPublishable" resultType="ecommerce.order.entity.IntegrationOutbox">
+        SELECT id, event_id, event_type, aggregate_id, order_status, payload, status, retry_count,
+               next_retry_time, last_error, create_time, update_time
+        FROM integration_outbox
+        WHERE status = 'PENDING'
+           OR (status = 'FAILED'
+               AND next_retry_time IS NOT NULL
+               AND next_retry_time &lt;= #{now}
+               AND retry_count &lt; #{maxRetry})
+        ORDER BY id ASC
+        LIMIT #{limit}
+    </select>
+
+    <update id="markSent">
+        UPDATE integration_outbox
+        SET status = 'SENT', next_retry_time = NULL, last_error = NULL, update_time = #{now}
+        WHERE id = #{id} AND status &lt;&gt; 'SENT'
+    </update>
+
+    <update id="markFailed">
+        UPDATE integration_outbox
+        SET status = 'FAILED', retry_count = #{retryCount}, next_retry_time = #{nextRetryTime},
+            last_error = #{lastError}, update_time = #{now}
+        WHERE id = #{id} AND status &lt;&gt; 'SENT'
+    </update>
+
+</mapper>

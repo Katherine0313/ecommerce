@@ -1,6 +1,7 @@
 package ecommerce.order.mapper;
 
 import ecommerce.order.entity.Order;
+import ecommerce.order.vo.IntegrationOrderDigestVO;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
 
@@ -19,6 +20,19 @@ public interface OrderMapper {
 
     // 查单个订单（不含软删除）
     Order findById(@Param("id") Long id);
+
+    // ERP 增量同步：按 (updated_at, id) 游标查询，limit 多查一条用于判断 hasMore
+    List<Order> listIntegrationChanges(@Param("updatedAfter") LocalDateTime updatedAfter,
+                                       @Param("afterId") long afterId,
+                                       @Param("limit") int limit);
+
+    List<IntegrationOrderDigestVO> listIntegrationDigests(@Param("start") LocalDateTime start,
+                                                          @Param("end") LocalDateTime end,
+                                                          @Param("afterId") long afterId,
+                                                          @Param("limit") int limit);
+
+    // ERP 按外部单号查询（不含软删除）
+    Order findIntegrationByOrderNo(@Param("orderNo") String orderNo);
 
     // 查可推送未支付提醒的订单：待付款 + 已授权 + 未推送 + 创建时间早于阈值
     List<Order> findPendingUnpaidToNotify(@Param("status") Integer status,

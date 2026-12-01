@@ -22,6 +22,17 @@ public final class CacheKeys {
     /** 下单幂等（也作为 @Idempotent 的 prefix）：order:idempotency:{userId}:{idempotencyKey} */
     public static final String ORDER_IDEMPOTENCY = "order:idempotency:";
 
+    // ==================== 优惠券秒杀 ====================
+
+    /** 秒杀剩余库存：seckill:stock:{couponId}（字符串，Lua 原子扣减） */
+    public static final String SECKILL_STOCK = "seckill:stock:";
+    /** 秒杀已购用户集合：seckill:users:{couponId}（Set，Lua 内一人一单） */
+    public static final String SECKILL_USERS = "seckill:users:";
+    /** 秒杀排队结果：seckill:result:{requestId}（Hash：status/orderNo/message） */
+    public static final String SECKILL_RESULT = "seckill:result:";
+    /** 秒杀消息幂等标记：seckill:event:{eventId}（SETNX） */
+    public static final String SECKILL_EVENT = "seckill:event:";
+
     // ==================== 后台管理端 ====================
 
     /** 图形验证码：auth:captcha:{captchaId} */

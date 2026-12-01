@@ -2,7 +2,7 @@
 # 商品扩容前的生产库备份：bash backup-prod-db-product-expand.sh
 set -euo pipefail
 
-cd /www/java
+cd /www/java/ecommerce-boot
 set -a
 . ./.env
 set +a

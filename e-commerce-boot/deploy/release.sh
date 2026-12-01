@@ -6,7 +6,7 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 SERVER="${DEPLOY_HOST:-ecommerce}"
-REMOTE_BASE="${REMOTE_BASE:-/www/java}"
+REMOTE_BASE="${REMOTE_BASE:-/www/java/ecommerce-boot}"
 # auth-service 排最后：它停止签发 shopId 后，旧版本服务会拒绝新 token，必须等其它服务先升级
 ALL_SERVICES=(product-service order-service aftersale-service user-service
               file-service system-service gateway ai-service auth-service)

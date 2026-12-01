@@ -1,4 +1,4 @@
-# 生产部署（/www/java）：Nacos 3.1.1 + 10 个 Spring Boot 服务
+# 生产部署（/www/java/ecommerce-boot）：Nacos 3.1.1 + 10 个 Spring Boot 服务
 # 使用前：
 #   1. 每个服务目录放好 Dockerfile + 一个 jar
 #   2. 本文件同目录放 .env（从 .env.example 复制并填值）

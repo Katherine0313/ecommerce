@@ -82,3 +82,11 @@ logging:
 ai:
   internal:
     token: ${AI_INTERNAL_TOKEN:}
+
+# ERP 订单集成 Outbox：仅负责在退款事务内写表，发布由 order-service 执行
+integration:
+  # /api/integration/** 共享密钥；必须与 ERP 的 ORDER_INTEGRATION_TOKEN 一致
+  order:
+    token: ${ORDER_INTEGRATION_TOKEN:}
+  outbox:
+    enabled: ${ORDER_OUTBOX_ENABLED:false}

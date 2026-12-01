@@ -21,6 +21,7 @@ import ecommerce.aftersale.mapper.AfterSaleOnlyRefundMapper;
 import ecommerce.aftersale.mapper.AfterSaleReturnMapper;
 import ecommerce.aftersale.mapper.OrderMapper;
 import ecommerce.aftersale.service.AdminAfterSaleService;
+import ecommerce.aftersale.service.IntegrationOutboxService;
 import ecommerce.aftersale.support.AfterSaleLogConverter;
 import ecommerce.aftersale.support.AfterSaleTransitions;
 import ecommerce.aftersale.vo.AfterSaleActionVO;
@@ -81,6 +82,7 @@ public class AdminAfterSaleServiceImpl implements AdminAfterSaleService {
     private final OrderMapper orderMapper;
     private final ObjectMapper objectMapper;
     private final StockInternalClient stockClient;
+    private final IntegrationOutboxService integrationOutboxService;
 
     public AdminAfterSaleServiceImpl(AfterSaleMapper afterSaleMapper, AfterSaleItemMapper afterSaleItemMapper,
                                      AfterSaleReturnMapper afterSaleReturnMapper,
@@ -89,7 +91,8 @@ public class AdminAfterSaleServiceImpl implements AdminAfterSaleService {
                                      AfterSaleLogMapper afterSaleLogMapper,
                                      OrderMapper orderMapper,
                                      ObjectMapper objectMapper,
-                                     StockInternalClient stockClient) {
+                                     StockInternalClient stockClient,
+                                     IntegrationOutboxService integrationOutboxService) {
         this.afterSaleMapper = afterSaleMapper;
         this.afterSaleItemMapper = afterSaleItemMapper;
         this.afterSaleReturnMapper = afterSaleReturnMapper;
@@ -99,6 +102,7 @@ public class AdminAfterSaleServiceImpl implements AdminAfterSaleService {
         this.orderMapper = orderMapper;
         this.objectMapper = objectMapper;
         this.stockClient = stockClient;
+        this.integrationOutboxService = integrationOutboxService;
     }
 
     @Override
@@ -416,6 +420,8 @@ public class AdminAfterSaleServiceImpl implements AdminAfterSaleService {
                 // 全部订单项都退款后，订单才变“已退款”
                 if (orderMapper.countItemsNotStatus(afterSale.getOrderId(), "refunded") == 0) {
                     orderMapper.updateOrderStatus(afterSale.getOrderId(), ORDER_STATUS_REFUNDED, now);
+                    integrationOutboxService.enqueue(IntegrationOutboxService.ORDER_REFUNDED,
+                            afterSale.getOrderNo(), ORDER_STATUS_REFUNDED, now);
                 }
             }
             case "exchanged" -> {

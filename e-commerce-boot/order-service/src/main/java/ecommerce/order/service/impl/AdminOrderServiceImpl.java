@@ -20,6 +20,7 @@ import ecommerce.order.mapper.OrderMapper;
 import ecommerce.order.mapper.ProductMapper;
 import ecommerce.order.service.AdminOrderService;
 import ecommerce.order.service.DeliveryExpressService;
+import ecommerce.order.service.IntegrationOutboxService;
 import ecommerce.order.service.OrderDeliveryService;
 import ecommerce.order.support.LogisticsBuilder;
 import ecommerce.order.vo.LogisticsTraceVO;
@@ -59,13 +60,15 @@ public class AdminOrderServiceImpl implements AdminOrderService {
     private final DeliveryExpressService deliveryExpressService;
     private final LogisticsBuilder logisticsBuilder;
     private final StockInternalClient stockClient;
+    private final IntegrationOutboxService integrationOutboxService;
 
     public AdminOrderServiceImpl(OrderMapper orderMapper, OrderItemMapper orderItemMapper,
                                  ProductMapper productMapper, AfterSaleRefundMapper afterSaleRefundMapper,
                                  OrderDeliveryService orderDeliveryService,
                                  DeliveryExpressService deliveryExpressService,
                                  LogisticsBuilder logisticsBuilder,
-                                 StockInternalClient stockClient) {
+                                 StockInternalClient stockClient,
+                                 IntegrationOutboxService integrationOutboxService) {
         this.orderMapper = orderMapper;
         this.orderItemMapper = orderItemMapper;
         this.productMapper = productMapper;
@@ -74,6 +77,7 @@ public class AdminOrderServiceImpl implements AdminOrderService {
         this.deliveryExpressService = deliveryExpressService;
         this.logisticsBuilder = logisticsBuilder;
         this.stockClient = stockClient;
+        this.integrationOutboxService = integrationOutboxService;
     }
 
     @Override
@@ -175,7 +179,10 @@ public class AdminOrderServiceImpl implements AdminOrderService {
         if (OrderStatusEnum.PENDING_SHIP.getCode().equals(order.getOrderStatus())) {
             autoRefundOnCancel(order);
         }
-        orderMapper.updateStatus(id, OrderStatusEnum.CANCEL.getCode(), null, null, null, LocalDateTime.now());
+        LocalDateTime now = LocalDateTime.now();
+        orderMapper.updateStatus(id, OrderStatusEnum.CANCEL.getCode(), null, null, null, now);
+        integrationOutboxService.enqueue(IntegrationOutboxService.ORDER_CANCELLED,
+                order.getOrderNo(), OrderStatusEnum.CANCEL.getCode(), now);
         // 变更文案：状态码翻成后台文案（待付款 → 已取消）
         LogDetail.add(LogDiff.of("订单状态", order.getOrderStatus(), OrderStatusEnum.CANCEL.getCode(),
                 value -> orderStatusDesc(value == null ? null : Integer.valueOf(String.valueOf(value)))));

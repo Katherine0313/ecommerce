@@ -1,9 +1,9 @@
 #!/bin/bash
 # 生产库备份脚本：在服务器上执行（bash backup-prod-db.sh）
-# 读取 /www/java/.env 的 DB_USERNAME / DB_PASSWORD，备份到 /www/backup/
+# 读取 /www/java/ecommerce-boot/.env 的 DB_USERNAME / DB_PASSWORD，备份到 /www/backup/
 set -euo pipefail
 
-cd /www/java
+cd /www/java/ecommerce-boot
 set -a
 . ./.env
 set +a

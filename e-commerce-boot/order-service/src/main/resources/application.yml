@@ -3,13 +3,33 @@ spring:
     active: dev
   application:
     name: order-service
-  # RabbitMQ：本地 Docker 默认 guest/guest；生产由环境变量提供
+  # RabbitMQ：本地 Docker 默认 ecommerce/ecommerce；生产由环境变量提供
   rabbitmq:
     host: ${RABBITMQ_HOST:127.0.0.1}
     port: ${RABBITMQ_PORT:5672}
-    username: ${RABBITMQ_USERNAME:guest}
-    password: ${RABBITMQ_PASSWORD:guest}
-    virtual-host: ${RABBITMQ_VHOST:/}
+    username: ${RABBITMQ_USERNAME:ecommerce}
+    password: ${RABBITMQ_PASSWORD:ecommerce}
+    virtual-host: ${RABBITMQ_VHOST:/ecommerce}
+    # 可靠性四件套：确认 + 退回 + 超时 + 心跳；消息投递失败能感知，避免静默丢失
+    publisher-confirm-type: correlated
+    publisher-returns: true
+    connection-timeout: 5s
+    requested-heartbeat: 30s
+    template:
+      # 路由不到队列时触发 returns 回调，而不是静默丢弃
+      mandatory: true
+    listener:
+      simple:
+        acknowledge-mode: auto
+        prefetch: 10
+        # 处理失败不原地重回队列死循环，交给重试 + 死信队列
+        default-requeue-rejected: false
+        retry:
+          enabled: true
+          max-attempts: 3
+          initial-interval: 1000ms
+          multiplier: 2
+          max-interval: 5000ms
   cloud:
     nacos:
       discovery:
@@ -89,6 +109,11 @@ springdoc:
   swagger-ui:
     enabled: ${SPRINGDOC_ENABLED:false}
 
+# 秒杀异步开关：true = Redis 预扣 + RabbitMQ 异步落库；false = 回退原同步链路（MQ Bean 不加载）
+seckill:
+  async:
+    enabled: ${SECKILL_ASYNC_ENABLED:true}
+
 # 动态定时任务：从 admin_monitor_task 读取启用任务，本服务只调度有对应 Runner 的行
 monitor:
   # 慢 SQL 采集：只记超过阈值的语句，写入 admin_db_slow_sql 供数据库监控页展示
@@ -117,3 +142,15 @@ logging:
 ai:
   internal:
     token: ${AI_INTERNAL_TOKEN:}
+
+# ERP 订单集成接口（/api/integration/orders/**）独立共享密钥，请求头为 X-Integration-Token
+# 通过环境变量 ORDER_INTEGRATION_TOKEN 注入；留空时接口返回 503，不启用无鉴权访问
+integration:
+  order:
+    token: ${ORDER_INTEGRATION_TOKEN:}
+  # Outbox 默认关闭；开启后业务事务写事件表，独立发布器按固定间隔投递 RabbitMQ
+  # 发布器使用独立 ConnectionFactory 连接 /erp vhost，与秒杀的 /ecommerce 隔离
+  outbox:
+    enabled: ${ORDER_OUTBOX_ENABLED:false}
+    publish-delay: ${ORDER_OUTBOX_PUBLISH_DELAY:5000}
+    virtual-host: ${ORDER_OUTBOX_VIRTUAL_HOST:/erp}

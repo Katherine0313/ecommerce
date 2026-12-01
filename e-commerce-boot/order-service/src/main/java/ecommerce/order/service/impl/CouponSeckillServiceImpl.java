@@ -1,5 +1,7 @@
 package ecommerce.order.service.impl;
 
+import ecommerce.cache.CacheKeys;
+import ecommerce.cache.CacheTtl;
 import ecommerce.common.PageVO;
 import ecommerce.exception.BusinessException;
 import ecommerce.order.dto.SeckillRefundApplyDTO;
@@ -10,30 +12,48 @@ import ecommerce.order.entity.UserCoupon;
 import ecommerce.order.mapper.CouponMapper;
 import ecommerce.order.mapper.CouponSeckillOrderMapper;
 import ecommerce.order.mapper.CouponSeckillRefundMapper;
+import ecommerce.order.mq.SeckillMessageProducer;
+import ecommerce.order.mq.SeckillOrderMessage;
 import ecommerce.order.service.CouponSeckillService;
 import ecommerce.order.support.CouponConstants;
+import ecommerce.order.support.SeckillQueueStatus;
 import ecommerce.order.vo.SeckillCouponVO;
 import ecommerce.order.vo.SeckillOrderVO;
+import ecommerce.order.vo.SeckillQueueResultVO;
+import ecommerce.order.vo.SeckillQueueVO;
 import ecommerce.utils.UserContext;
 import jakarta.annotation.Resource;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.io.ClassPathResource;
 import org.springframework.dao.DuplicateKeyException;
+import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.data.redis.core.script.DefaultRedisScript;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.math.BigDecimal;
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 
 /**
  * C 端优惠券秒杀实现。
  * <p>
- * 一人一单：synchronized 在事务外层串行化下单，唯一索引兜底；
- * 防超卖：coupon.version 乐观锁，冲突在事务外层重开事务重试。
+ * 默认走异步链路：Redis Lua 原子预扣（库存 + 一人一单）→ 投递 RabbitMQ → 立即返回 QUEUED，
+ * 消费者落库后回写排队结果。seckill.async.enabled=false 时回退原同步链路：
+ * synchronized 在事务外层串行化下单，唯一索引兜底，coupon.version 乐观锁防超卖。
  */
+@Slf4j
 @Service
 public class CouponSeckillServiceImpl implements CouponSeckillService {
 
@@ -49,6 +69,17 @@ public class CouponSeckillServiceImpl implements CouponSeckillService {
 
     private final Object createOrderLock = new Object();
 
+    /** 预扣库存 Lua：KEYS[1]=库存 KEYS[2]=已购集合 ARGV[1]=userId */
+    private static final DefaultRedisScript<Long> DEDUCT_SCRIPT = new DefaultRedisScript<>();
+
+    static {
+        DEDUCT_SCRIPT.setLocation(new ClassPathResource("lua/seckill_deduct.lua"));
+        DEDUCT_SCRIPT.setResultType(Long.class);
+    }
+
+    @Value("${seckill.async.enabled:true}")
+    private boolean asyncEnabled;
+
     @Resource
     private CouponMapper couponMapper;
     @Resource
@@ -57,6 +88,11 @@ public class CouponSeckillServiceImpl implements CouponSeckillService {
     private CouponSeckillRefundMapper refundMapper;
     @Resource
     private TransactionTemplate transactionTemplate;
+    @Resource
+    private StringRedisTemplate stringRedisTemplate;
+    /** 开关关闭时生产者 Bean 不存在，用 ObjectProvider 容忍 */
+    @Autowired
+    private ObjectProvider<SeckillMessageProducer> producerProvider;
 
     @Override
     public PageVO<SeckillCouponVO> list(int page, int pageSize) {
@@ -83,21 +119,106 @@ public class CouponSeckillServiceImpl implements CouponSeckillService {
     }
 
     @Override
-    public SeckillOrderVO createOrder(Long couponId) {
+    public SeckillQueueVO createOrder(Long couponId) {
         if (couponId == null) {
             throw new BusinessException(HttpStatus.BAD_REQUEST, "券 ID 不能为空");
         }
         Long userId = requireUserId();
-        synchronized (createOrderLock) {
-            for (int i = 0; i < MAX_RETRY; i++) {
-                try {
-                    return transactionTemplate.execute(status -> doCreateOrder(couponId, userId));
-                } catch (StockConflictException ignored) {
-                    // 版本冲突：事务已回滚，重开事务重试
-                }
+        if (!asyncEnabled) {
+            SeckillOrderVO order = createOrderSync(couponId, userId);
+            return SeckillQueueVO.builder()
+                    .status(SeckillQueueStatus.SUCCESS)
+                    .orderNo(order.getOrderNo())
+                    .build();
+        }
+        return createOrderAsync(couponId, userId);
+    }
+
+    @Override
+    public SeckillOrderVO createOrderForUser(Long couponId, Long userId) {
+        if (couponId == null || userId == null) {
+            throw new BusinessException(HttpStatus.BAD_REQUEST, "券 ID 与用户不能为空");
+        }
+        for (int i = 0; i < MAX_RETRY; i++) {
+            try {
+                return transactionTemplate.execute(status -> doCreateOrder(couponId, userId));
+            } catch (StockConflictException ignored) {
+                // 版本冲突：事务已回滚，重开事务重试
             }
         }
         throw new BusinessException(HttpStatus.BAD_REQUEST, "手慢了，库存不足");
+    }
+
+    @Override
+    public SeckillQueueResultVO queryQueueResult(String requestId) {
+        Long userId = requireUserId();
+        Map<Object, Object> entry = readQueueResult(requestId);
+        String owner = hashValue(entry, "userId");
+        if (entry.isEmpty() || (owner != null && !owner.equals(String.valueOf(userId)))) {
+            throw new BusinessException(HttpStatus.NOT_FOUND, "排队记录不存在或已过期");
+        }
+        return SeckillQueueResultVO.builder()
+                .status(hashValue(entry, "status"))
+                .orderNo(hashValue(entry, "orderNo"))
+                .message(hashValue(entry, "message"))
+                .build();
+    }
+
+    @Override
+    public String getQueueStatus(String requestId) {
+        if (requestId == null || requestId.isBlank()) {
+            return null;
+        }
+        Object status = stringRedisTemplate.opsForHash()
+                .get(CacheKeys.SECKILL_RESULT + requestId.trim(), "status");
+        return status == null ? null : String.valueOf(status);
+    }
+
+    @Override
+    public void completeQueueResult(String requestId, Long userId, String status,
+                                    String orderNo, String message) {
+        if (requestId == null || requestId.isBlank()) {
+            return;
+        }
+        String key = CacheKeys.SECKILL_RESULT + requestId;
+        Map<String, String> data = new HashMap<>();
+        data.put("status", status);
+        if (userId != null) {
+            data.put("userId", String.valueOf(userId));
+        }
+        if (orderNo != null) {
+            data.put("orderNo", orderNo);
+        }
+        if (message != null) {
+            data.put("message", message);
+        }
+        try {
+            stringRedisTemplate.opsForHash().putAll(key, data);
+            stringRedisTemplate.expire(key, CacheTtl.SECKILL_RESULT);
+        } catch (Exception e) {
+            // 结果回写失败不影响订单本身；宁可让前端轮询超时，也不能抛异常触发消息重试
+            log.warn("秒杀排队结果写入失败 requestId={}, status={}", requestId, status, e);
+        }
+    }
+
+    @Override
+    public void compensateSeckill(Long couponId, Long userId) {
+        if (couponId == null || userId == null) {
+            return;
+        }
+        String stockKey = CacheKeys.SECKILL_STOCK + couponId;
+        try {
+            // 库存 key 不存在说明已过期/未预热，下次懒加载会读 DB 真实值，不能盲目 +1
+            if (!Boolean.TRUE.equals(stringRedisTemplate.hasKey(stockKey))) {
+                return;
+            }
+            stringRedisTemplate.opsForValue().increment(stockKey);
+            stringRedisTemplate.opsForSet()
+                    .remove(CacheKeys.SECKILL_USERS + couponId, String.valueOf(userId));
+        } catch (Exception e) {
+            log.warn("秒杀 Redis 库存回补失败 couponId={}, userId={}，需依赖对账任务修正",
+                    couponId, userId, e);
+        }
     }
 
     @Override
@@ -128,6 +249,7 @@ public class CouponSeckillServiceImpl implements CouponSeckillService {
         }
         if (seckillOrderMapper.cancelById(order.getId(), LocalDateTime.now()) == 1) {
             couponMapper.increaseSeckillStock(order.getCouponId());
+            compensateSeckill(order.getCouponId(), order.getUserId());
         }
     }
 
@@ -210,13 +332,156 @@ public class CouponSeckillServiceImpl implements CouponSeckillService {
                 return 0;
             });
             if (done != null && done == 1) {
+                compensateSeckill(order.getCouponId(), order.getUserId());
                 closed++;
             }
         }
         return closed;
     }
 
-    // ==================== 内部方法 ====================
+    @Override
+    public int reconcile() {
+        if (!asyncEnabled) {
+            return 0;
+        }
+        LocalDateTime now = LocalDateTime.now();
+        int corrected = 0;
+        for (Coupon coupon : couponMapper.listSeckill(0, 100)) {
+            String stockKey = CacheKeys.SECKILL_STOCK + coupon.getId();
+            // 未预热的券不参与对账，避免把 key 写出来影响懒加载
+            if (!Boolean.TRUE.equals(stringRedisTemplate.hasKey(stockKey))) {
+                continue;
+            }
+            Coupon stock = couponMapper.findStock(coupon.getId());
+            if (stock == null || stock.getRemainQuantity() == null) {
+                continue;
+            }
+            int redisStock = parseCount(stringRedisTemplate.opsForValue().get(stockKey));
+            if (redisStock != stock.getRemainQuantity()) {
+                stringRedisTemplate.opsForValue().set(stockKey,
+                        String.valueOf(stock.getRemainQuantity()), stockTtl(coupon, now));
+                log.warn("秒杀库存对账修正 couponId={}, Redis={}, DB={}",
+                        coupon.getId(), redisStock, stock.getRemainQuantity());
+                corrected++;
+            }
+            Long redisUsers = stringRedisTemplate.opsForSet()
+                    .size(CacheKeys.SECKILL_USERS + coupon.getId());
+            long dbUsers = seckillOrderMapper.countConsumedByCouponId(coupon.getId());
+            if (redisUsers != null && redisUsers != dbUsers) {
+                log.warn("秒杀已购集合与订单数不一致 couponId={}, Redis={}, DB={}（库存仍以 DB 为准）",
+                        coupon.getId(), redisUsers, dbUsers);
+            }
+        }
+        return corrected;
+    }
+
+    private static int parseCount(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return 0;
+        }
+        try {
+            return Integer.parseInt(raw.trim());
+        } catch (NumberFormatException e) {
+            return 0;
+        }
+    }
+
+    /** 异步链路：Lua 预扣 → 写 QUEUED → 投递消息，立即返回 */
+    private SeckillQueueVO createOrderAsync(Long couponId, Long userId) {
+        LocalDateTime now = LocalDateTime.now();
+        Coupon coupon = couponMapper.findSeckillById(couponId);
+        if (coupon == null) {
+            throw new BusinessException(HttpStatus.NOT_FOUND, "秒杀券不存在");
+        }
+        assertActivityOpen(coupon, now);
+
+        // 1. 懒加载库存：多实例并发只有一个能写入，天然安全
+        warmUpStock(coupon, now);
+
+        // 2. 原子预扣：库存 + 一人一单一次完成
+        Long deducted = deductStock(couponId, userId);
+        if (deducted != null && deducted == -1) {
+            // 库存 key 刚好过期：重新预热后再试一次
+            warmUpStock(coupon, now);
+            deducted = deductStock(couponId, userId);
+        }
+        if (deducted == null || deducted == -1) {
+            throw new BusinessException(HttpStatus.SERVICE_UNAVAILABLE, "系统繁忙，请稍后重试");
+        }
+        if (deducted == -2) {
+            throw new BusinessException(HttpStatus.BAD_REQUEST, "手慢了，库存不足");
+        }
+        if (deducted == -3) {
+            throw new BusinessException(HttpStatus.BAD_REQUEST, "每个用户只能购买一次");
+        }
+
+        // 3. 已购集合跟随库存 key 一起过期，避免脏数据永存
+        stringRedisTemplate.expire(CacheKeys.SECKILL_USERS + couponId, stockTtl(coupon, now));
+
+        // 4. 写排队结果并投递消息
+        String requestId = UUID.randomUUID().toString().replace("-", "");
+        completeQueueResult(requestId, userId, SeckillQueueStatus.QUEUED, null, "已进入队列，请稍候");
+        SeckillOrderMessage message = new SeckillOrderMessage(
+                UUID.randomUUID().toString().replace("-", ""), requestId, couponId, userId, now);
+        SeckillMessageProducer producer = producerProvider.getIfAvailable();
+        if (producer == null || !producer.send(message)) {
+            // 投递失败：预扣必须还回去，否则少卖
+            compensateSeckill(couponId, userId);
+            completeQueueResult(requestId, userId, SeckillQueueStatus.FAILED, null, "系统繁忙，请稍后重试");
+            throw new BusinessException(HttpStatus.SERVICE_UNAVAILABLE, "系统繁忙，请稍后重试");
+        }
+        return SeckillQueueVO.builder()
+                .requestId(requestId)
+                .status(SeckillQueueStatus.QUEUED)
+                .build();
+    }
+
+    /** 同步链路（开关关闭时）：单机串行 + 乐观锁，行为与改造前一致 */
+    private SeckillOrderVO createOrderSync(Long couponId, Long userId) {
+        synchronized (createOrderLock) {
+            return createOrderForUser(couponId, userId);
+        }
+    }
+
+    /** 首次访问把 DB 剩余库存刷进 Redis（SET NX，已有则不动） */
+    private void warmUpStock(Coupon coupon, LocalDateTime now) {
+        String stockKey = CacheKeys.SECKILL_STOCK + coupon.getId();
+        if (Boolean.TRUE.equals(stringRedisTemplate.hasKey(stockKey))) {
+            return;
+        }
+        Coupon stock = couponMapper.findStock(coupon.getId());
+        int remain = stock == null || stock.getRemainQuantity() == null
+                ? 0 : Math.max(0, stock.getRemainQuantity());
+        stringRedisTemplate.opsForValue()
+                .setIfAbsent(stockKey, String.valueOf(remain), stockTtl(coupon, now));
+    }
+
+    private Long deductStock(Long couponId, Long userId) {
+        List<String> keys = List.of(
+                CacheKeys.SECKILL_STOCK + couponId,
+                CacheKeys.SECKILL_USERS + couponId);
+        return stringRedisTemplate.execute(DEDUCT_SCRIPT, keys, String.valueOf(userId));
+    }
+
+    /** Redis 库存存活到「活动结束 + 1 天」，留出补偿与对账的时间窗 */
+    private Duration stockTtl(Coupon coupon, LocalDateTime now) {
+        LocalDateTime end = coupon.getSeckillEndTime() == null ? now : coupon.getSeckillEndTime();
+        Duration ttl = Duration.between(now, end.plus(CacheTtl.SECKILL_STOCK_GRACE));
+        return ttl.isNegative() || ttl.isZero() ? CacheTtl.SECKILL_STOCK_GRACE : ttl;
+    }
+
+    private Map<Object, Object> readQueueResult(String requestId) {
+        if (requestId == null || requestId.isBlank()) {
+            throw new BusinessException(HttpStatus.BAD_REQUEST, "排队请求号不能为空");
+        }
+        return stringRedisTemplate.opsForHash()
+                .entries(CacheKeys.SECKILL_RESULT + requestId.trim());
+    }
+
+    private static String hashValue(Map<Object, Object> entry, String field) {
+        Object value = entry.get(field);
+        return value == null ? null : String.valueOf(value);
+    }
 
     private SeckillOrderVO doCreateOrder(Long couponId, Long userId) {
         LocalDateTime now = LocalDateTime.now();
@@ -271,6 +536,7 @@ public class CouponSeckillServiceImpl implements CouponSeckillService {
         if (coupon.getSeckillEndTime() == null || !now.isBefore(coupon.getSeckillEndTime())) {
             if (seckillOrderMapper.cancelById(order.getId(), now) == 1) {
                 couponMapper.increaseSeckillStock(order.getCouponId());
+                compensateSeckill(order.getCouponId(), userId);
                 return new PayResult(null, "秒杀活动已结束，订单已关闭");
             }
             throw new BusinessException(HttpStatus.BAD_REQUEST, "订单状态已变化，请刷新后重试");
@@ -278,6 +544,7 @@ public class CouponSeckillServiceImpl implements CouponSeckillService {
         if (coupon.getValidEnd() == null || !now.isBefore(coupon.getValidEnd())) {
             if (seckillOrderMapper.cancelById(order.getId(), now) == 1) {
                 couponMapper.increaseSeckillStock(order.getCouponId());
+                compensateSeckill(order.getCouponId(), userId);
                 return new PayResult(null, "优惠券已过期，订单已关闭");
             }
             throw new BusinessException(HttpStatus.BAD_REQUEST, "订单状态已变化，请刷新后重试");

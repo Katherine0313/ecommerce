@@ -7,6 +7,8 @@ import ecommerce.order.dto.SeckillRefundApplyDTO;
 import ecommerce.order.service.CouponSeckillService;
 import ecommerce.order.vo.SeckillCouponVO;
 import ecommerce.order.vo.SeckillOrderVO;
+import ecommerce.order.vo.SeckillQueueResultVO;
+import ecommerce.order.vo.SeckillQueueVO;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.annotation.Resource;
@@ -42,10 +44,16 @@ public class CouponSeckillController {
         return Result.success(couponSeckillService.detail(couponId));
     }
 
-    @Operation(summary = "创建秒杀订单")
+    @Operation(summary = "发起秒杀下单（异步排队）")
     @PostMapping("/{couponId}/orders")
-    public Result<SeckillOrderVO> createOrder(@PathVariable Long couponId) {
+    public Result<SeckillQueueVO> createOrder(@PathVariable Long couponId) {
         return Result.success(couponSeckillService.createOrder(couponId));
+    }
+
+    @Operation(summary = "轮询秒杀排队结果")
+    @GetMapping("/queue/{requestId}")
+    public Result<SeckillQueueResultVO> queueResult(@PathVariable String requestId) {
+        return Result.success(couponSeckillService.queryQueueResult(requestId));
     }
 
     @Operation(summary = "查询自己的秒杀订单")

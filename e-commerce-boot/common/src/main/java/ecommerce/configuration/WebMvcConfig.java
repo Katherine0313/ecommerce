@@ -48,6 +48,8 @@ public class WebMvcConfig implements WebMvcConfigurer {
             // 商品评价只读（商品详情页展示评价列表与星级统计，免登录）
             "/api/reviews", "/api/reviews/**",
 
+            // ERP 订单同步接口使用独立的 X-Integration-Token，不走用户 JWT 和权限拦截
+            "/api/integration/**",
             // 内部服务调用（stock 模块 /internal/stock-write），不走网关鉴权，校验 X-Internal-Call 请求头
             "/internal/**"
     );
@@ -55,13 +57,16 @@ public class WebMvcConfig implements WebMvcConfigurer {
     private final JwtInterceptor jwtInterceptor;
     private final PermissionInterceptor permissionInterceptor;
     private final InternalApiInterceptor internalApiInterceptor;
+    private final IntegrationApiInterceptor integrationApiInterceptor;
 
     public WebMvcConfig(JwtInterceptor jwtInterceptor, PermissionInterceptor permissionInterceptor,
-                        InternalApiInterceptor internalApiInterceptor) {
+                        InternalApiInterceptor internalApiInterceptor,
+                        IntegrationApiInterceptor integrationApiInterceptor) {
 
         this.jwtInterceptor = jwtInterceptor;
         this.permissionInterceptor = permissionInterceptor;
         this.internalApiInterceptor = internalApiInterceptor;
+        this.integrationApiInterceptor = integrationApiInterceptor;
     }
 
     @Override
@@ -69,6 +74,9 @@ public class WebMvcConfig implements WebMvcConfigurer {
         // AI 内部接口走共享密钥鉴权（Python AI 服务内网调用），独立于 JWT 体系
         registry.addInterceptor(internalApiInterceptor)
                 .addPathPatterns("/internal/ai/**");
+        // ERP 订单同步接口使用独立共享密钥，路径已从 JWT / 权限拦截中排除
+        registry.addInterceptor(integrationApiInterceptor)
+                .addPathPatterns("/api/integration/**");
         // 只拦 /api/**：thymeleaf 页面和静态资源不受影响
         registry.addInterceptor(jwtInterceptor)
                 .addPathPatterns("/api/**")

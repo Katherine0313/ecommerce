@@ -14,13 +14,13 @@
 把各模块 `target/` 下的可执行 jar 上传到服务器，并改成统一名字（如果使用镜像仓库，见第 11 节，可跳过手工上传）：
 
 ```text
-auth-service/target/auth-service-0.0.1-SNAPSHOT.jar        -> /www/java/auth-service/auth-service.jar
-product-service/target/product-service-0.0.1-SNAPSHOT.jar  -> /www/java/product-service/product-service.jar
-order-service/target/order-service-0.0.1-SNAPSHOT.jar      -> /www/java/order-service/order-service.jar
-aftersale-service/target/aftersale-service-*.jar           -> /www/java/aftersale-service/aftersale-service.jar
-user-service/target/user-service-0.0.1-SNAPSHOT.jar        -> /www/java/user-service/user-service.jar
-file-service/target/file-service-0.0.1-SNAPSHOT.jar        -> /www/java/file-service/file-service.jar
-gateway/target/gateway-0.0.1-SNAPSHOT.jar                  -> /www/java/gateway/gateway.jar
+auth-service/target/auth-service-0.0.1-SNAPSHOT.jar        -> /www/java/ecommerce-boot/auth-service/auth-service.jar
+product-service/target/product-service-0.0.1-SNAPSHOT.jar  -> /www/java/ecommerce-boot/product-service/product-service.jar
+order-service/target/order-service-0.0.1-SNAPSHOT.jar      -> /www/java/ecommerce-boot/order-service/order-service.jar
+aftersale-service/target/aftersale-service-*.jar           -> /www/java/ecommerce-boot/aftersale-service/aftersale-service.jar
+user-service/target/user-service-0.0.1-SNAPSHOT.jar        -> /www/java/ecommerce-boot/user-service/user-service.jar
+file-service/target/file-service-0.0.1-SNAPSHOT.jar        -> /www/java/ecommerce-boot/file-service/file-service.jar
+gateway/target/gateway-0.0.1-SNAPSHOT.jar                  -> /www/java/ecommerce-boot/gateway/gateway.jar
 ```
 
 ## 2. 服务器目录
@@ -28,17 +28,17 @@ gateway/target/gateway-0.0.1-SNAPSHOT.jar                  -> /www/java/gateway/
 把仓库 `deploy/` 下的文件按下面映射上传：
 
 ```text
-deploy/docker-compose.yml -> /www/java/docker-compose.yml
-deploy/.env.example       -> /www/java/.env.example
-deploy/Dockerfile         -> /www/java/Dockerfile
+deploy/docker-compose.yml -> /www/java/ecommerce-boot/docker-compose.yml
+deploy/.env.example       -> /www/java/ecommerce-boot/.env.example
+deploy/Dockerfile         -> /www/java/ecommerce-boot/Dockerfile
 deploy/nginx-api.conf     -> 参考用，内容合并到宝塔站点配置
-deploy/README.md          -> /www/java/README.md（可选）
+deploy/README.md          -> /www/java/ecommerce-boot/README.md（可选）
 ```
 
 最终目录：
 
 ```text
-/www/java/
+/www/java/ecommerce-boot/
 ├── docker-compose.yml
 ├── Dockerfile
 ├── .env.example
@@ -59,7 +59,7 @@ deploy/README.md          -> /www/java/README.md（可选）
 操作：
 
 ```bash
-cd /www/java
+cd /www/java/ecommerce-boot
 mkdir -p upload
 cp .env.example .env
 # 编辑 .env 填真实值
@@ -68,12 +68,12 @@ for d in auth-service product-service order-service aftersale-service user-servi
 done
 ```
 
-> ⚠️ 把本地 `e-commerce-boot/upload/` **整个目录**上传到 `/www/java/upload/`。
+> ⚠️ 把本地 `e-commerce-boot/upload/` **整个目录**上传到 `/www/java/ecommerce-boot/upload/`。
 > 里面包含商品图 `image/upload/`、详情图 `image/body/`、分类图 `image/category/`、
 > 轮播图 `image/swiper/`、分享图 `image/share/`、二维码/店铺 logo 等；缺了小程序图片会 404。
 
 > ⚠️ Python 导购机器人：把 `ecommerce-python/` 下的 `app/`、`requirements.txt`、`Dockerfile`、
-> `.dockerignore` 上传到 `/www/java/ai-service/`（不要传 `.venv/` 和 `.env`）。
+> `.dockerignore` 上传到 `/www/java/ecommerce-boot/ai-service/`（不要传 `.venv/` 和 `.env`）。
 > 它使用自己的 Dockerfile，不要用上面那个通用 Java Dockerfile 覆盖。
 
 ## 3. 宝塔 MySQL 准备
@@ -91,7 +91,7 @@ MySQL 仍在宝塔宿主机，容器通过 `host.docker.internal` 访问，所�
 进入 Redis 命令行（密码从 `.env` 读取，不在文档里写明文）：
 
 ```bash
-cd /www/java
+cd /www/java/ecommerce-boot
 docker exec -it redis redis-cli -a "$(grep '^SPRING_DATA_REDIS_PASSWORD=' .env | cut -d= -f2-)"
 ```
 
@@ -106,7 +106,7 @@ KEYS category:*      # 分类缓存 key（生产数据多时慎用 KEYS）
 ## 4. 启动顺序
 
 ```bash
-cd /www/java
+cd /www/java/ecommerce-boot
 
 # 1. 先构建镜像
 docker compose build
@@ -189,8 +189,8 @@ Nacos 控制台里应该能看到 8 个服务实例（Python `ai-service` 不注
 - [ ] `docker logs ai-service` 无报错；网关 `/api/agent/chat` 能返回知识库答案
 - [ ] `WECHAT_SECRET` 正确
 - [ ] `DB_URL` 指向正确的库，且库里有表和数据
-- [ ] `/www/java/upload` 存在且可写，且已上传现有图片（`image/upload`、`body`、`category`、`swiper`、`share`、`QRcode.webp`、`store-logo.webp` 等）
-- [ ] 已上传压缩图目录 `/www/java/upload/image/opt/`（`category` 200px、`upload` 1024px、`body` 1080px）；`WebMvcConfig` 优先读 opt，缺失时回落原图
+- [ ] `/www/java/ecommerce-boot/upload` 存在且可写，且已上传现有图片（`image/upload`、`body`、`category`、`swiper`、`share`、`QRcode.webp`、`store-logo.webp` 等）
+- [ ] 已上传压缩图目录 `/www/java/ecommerce-boot/upload/image/opt/`（`category` 200px、`upload` 1024px、`body` 1080px）；`WebMvcConfig` 优先读 opt，缺失时回落原图
 - [ ] 图片/分类更新后已清 **EdgeOne** 缓存（`/image/category/*` 曾缓存 404，不清会继续 404，最长 4 小时）
 - [ ] 时区是 `Asia/Shanghai`（Dockerfile 已带）
 - [ ] 只放行 22/80/443；Nacos 控制台限制来源 IP
@@ -228,7 +228,7 @@ Nacos 控制台里应该能看到 8 个服务实例（Python `ai-service` 不注
 5. 把新的 compose 同步到服务器（只需一次）：
 
    ```bash
-   scp deploy/docker-compose.yml <用户>@<服务器>:/www/java/docker-compose.yml
+   scp deploy/docker-compose.yml <用户>@<服务器>:/www/java/ecommerce-boot/docker-compose.yml
    ```
 
 6. 服务器 `.env` 补一行（`TAG` 由 `release.sh` 每次内联传入，不用常驻）：
@@ -240,7 +240,7 @@ Nacos 控制台里应该能看到 8 个服务实例（Python `ai-service` 不注
 7. 首次切换到镜像方式（服务器，9 个镜像用同一个 tag 时）：
 
    ```bash
-   cd /www/java
+   cd /www/java/ecommerce-boot
    TAG=20261028-abc1234 docker compose pull
    TAG=20261028-abc1234 docker compose up -d --no-build
    ```
@@ -274,7 +274,7 @@ SSH 到服务器 `docker pull <目标镜像>` → `docker compose -f docker-comp
 
 ### 注意
 
-- **每个服务的镜像 tag 是独立固定的**，记录在服务器 `/www/java/docker-compose.override.yml`（由 `release.sh` 从运行中的容器自动生成）。单服务发布只更新自己的 tag，其它服务不受影响。
+- **每个服务的镜像 tag 是独立固定的**，记录在服务器 `/www/java/ecommerce-boot/docker-compose.override.yml`（由 `release.sh` 从运行中的容器自动生成）。单服务发布只更新自己的 tag，其它服务不受影响。
 - 全量启动用 `docker compose up -d`（不带 `TAG`），会按 override 里固定的 tag 启动。**不要用 `TAG=<新tag> docker compose up -d` 做全量操作**，那会要求所有服务都有这个 tag。
 - compose 里每个服务同时有 `image:` 和 `build:`；服务器部署必须带 `--no-build`，否则可能触发本地构建。
 - 未配置 `REGISTRY` 时镜像名默认是 `local/...`，只适合服务器本地 `docker compose build`；走 TCR 必须配置 `REGISTRY`。
@@ -364,9 +364,9 @@ PC 商城是**另一个前端工程**（`../ecommerce-mall`，Vue3 + Element Plu
 安装到生产服务器：
 
 ```bash
-ssh ecommerce "mkdir -p /www/java/healthcheck /www/logs"
-scp deploy/healthcheck.sh ecommerce:/www/java/healthcheck/healthcheck.sh
-ssh ecommerce "chmod +x /www/java/healthcheck/healthcheck.sh && /www/java/healthcheck/healthcheck.sh --install-cron"
+ssh ecommerce "mkdir -p /www/java/ecommerce-boot/healthcheck /www/logs"
+scp deploy/healthcheck.sh ecommerce:/www/java/ecommerce-boot/healthcheck/healthcheck.sh
+ssh ecommerce "chmod +x /www/java/ecommerce-boot/healthcheck/healthcheck.sh && /www/java/ecommerce-boot/healthcheck/healthcheck.sh --install-cron"
 ```
 
 在服务器上跑时，请求从服务器出网到公网 DNS，会完整经过 EdgeOne/CDN，测的是真实用户路径。

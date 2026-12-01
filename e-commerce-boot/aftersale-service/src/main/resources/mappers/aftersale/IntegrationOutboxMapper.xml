@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="ecommerce.aftersale.mapper.IntegrationOutboxMapper">
+
+    <insert id="insert">
+        INSERT INTO integration_outbox
+            (event_id, event_type, aggregate_id, order_status, payload, status, retry_count,
+             next_retry_time, last_error, create_time, update_time)
+        VALUES
+            (#{eventId}, #{eventType}, #{aggregateId}, #{orderStatus}, #{payload}, 'PENDING', 0,
+             NULL, NULL, #{now}, #{now})
+    </insert>
+
+</mapper>

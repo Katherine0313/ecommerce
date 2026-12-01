@@ -35,6 +35,11 @@
         WHERE coupon_id = #{couponId} AND user_id = #{userId}
     </select>
 
+    <select id="countConsumedByCouponId" resultType="long">
+        SELECT COUNT(*) FROM coupon_seckill_order
+        WHERE coupon_id = #{couponId} AND status IN (1, 2, 4)
+    </select>
+
     <select id="listByUserId" resultType="ecommerce.order.entity.CouponSeckillOrder">
         SELECT <include refid="columns"/>
         FROM coupon_seckill_order
@@ -81,7 +86,7 @@
     </update>
 
     <select id="listExpired" resultType="ecommerce.order.entity.CouponSeckillOrder">
-        SELECT id, coupon_id, order_no
+        SELECT id, coupon_id, order_no, user_id
         FROM coupon_seckill_order
         WHERE status = 1 AND expire_time &lt;= #{now}
         ORDER BY id ASC

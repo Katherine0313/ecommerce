@@ -28,6 +28,49 @@
         WHERE id = #{id} AND is_deleted = 0
     </select>
 
+    <!-- ERP 增量同步：键集分页，不使用 offset；调用方多取一条判断 hasMore -->
+    <select id="listIntegrationChanges" resultType="ecommerce.order.entity.Order">
+        SELECT id, user_id, order_no, pay_amount, original_amount, discount_amount, coupon_amount,
+               pay_type, order_status, remark, consignee, phone, region, detail_address,
+               created_at, pay_at, updated_at
+        FROM orders
+        WHERE is_deleted = 0
+          AND (updated_at &gt; #{updatedAfter}
+               OR (updated_at = #{updatedAfter} AND id &gt; #{afterId}))
+        ORDER BY updated_at ASC, id ASC
+        LIMIT #{limit}
+    </select>
+
+    <!-- ERP 每日对账：按创建日期 + id 键集分页，调用方多取一条判断 hasMore -->
+    <select id="listIntegrationDigests" resultType="ecommerce.order.vo.IntegrationOrderDigestVO">
+        SELECT o.id,
+               o.order_no AS orderNo,
+               o.order_status AS orderStatus,
+               o.pay_amount AS payAmount,
+               o.original_amount AS originalAmount,
+               o.discount_amount AS discountAmount,
+               (SELECT COALESCE(SUM(oi.insurance_fee * oi.quantity), 0)
+                FROM order_items oi WHERE oi.order_id = o.id) AS insuranceTotal,
+               (SELECT COUNT(*) FROM order_items oi WHERE oi.order_id = o.id) AS itemCount,
+               o.created_at AS createdAt,
+               o.updated_at AS updatedAt
+        FROM orders o
+        WHERE o.is_deleted = 0
+          AND o.created_at &gt;= #{start}
+          AND o.created_at &lt; #{end}
+          AND o.id &gt; #{afterId}
+        ORDER BY o.id ASC
+        LIMIT #{limit}
+    </select>
+
+    <select id="findIntegrationByOrderNo" resultType="ecommerce.order.entity.Order">
+        SELECT id, user_id, order_no, pay_amount, original_amount, discount_amount, coupon_amount,
+               pay_type, order_status, remark, consignee, phone, region, detail_address,
+               created_at, pay_at, updated_at
+        FROM orders
+        WHERE order_no = #{orderNo} AND is_deleted = 0
+    </select>
+
     <!-- 未支付提醒候选：待付款 + 已授权 + 未推送 + 创建时间早于阈值 -->
     <select id="findPendingUnpaidToNotify" resultType="ecommerce.order.entity.Order">
         SELECT id, user_id, order_no, pay_amount, order_status,

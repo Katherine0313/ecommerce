@@ -29,6 +29,7 @@ import ecommerce.order.mapper.ProductSkuMapper;
 import ecommerce.order.mapper.UserMapper;
 import ecommerce.order.service.CouponPricingService;
 import ecommerce.order.service.FinanceReceiptService;
+import ecommerce.order.service.IntegrationOutboxService;
 import ecommerce.order.service.OrderService;
 import ecommerce.order.service.PromotionPricingService;
 import ecommerce.order.support.InsuranceReviewer;
@@ -98,6 +99,7 @@ public class OrderServiceImpl implements OrderService {
     private final LogisticsBuilder logisticsBuilder;
     private final FinanceReceiptService financeReceiptService;
     private final StockInternalClient stockClient;
+    private final IntegrationOutboxService integrationOutboxService;
 
     public OrderServiceImpl(OrderMapper orderMapper, OrderItemMapper orderItemMapper, ProductMapper productMapper,
                             ProductSkuMapper skuMapper,
@@ -111,7 +113,8 @@ public class OrderServiceImpl implements OrderService {
                             CouponMapper couponMapper,
                             LogisticsBuilder logisticsBuilder,
                             FinanceReceiptService financeReceiptService,
-                            StockInternalClient stockClient) {
+                            StockInternalClient stockClient,
+                            IntegrationOutboxService integrationOutboxService) {
         this.orderMapper = orderMapper;
         this.orderItemMapper = orderItemMapper;
         this.productMapper = productMapper;
@@ -130,6 +133,7 @@ public class OrderServiceImpl implements OrderService {
         this.logisticsBuilder = logisticsBuilder;
         this.financeReceiptService = financeReceiptService;
         this.stockClient = stockClient;
+        this.integrationOutboxService = integrationOutboxService;
     }
 
     @Override
@@ -408,6 +412,8 @@ public class OrderServiceImpl implements OrderService {
         financeReceiptService.createForPaidOrder(order, payType, now);
         // 券核销：LOCKED -> USED
         couponMapper.markUsedByOrder(id, LocalDateTime.now());
+        integrationOutboxService.enqueue(IntegrationOutboxService.ORDER_PAID,
+                order.getOrderNo(), OrderStatusEnum.PENDING_SHIP.getCode(), now);
         // 支付成功后推「新订单提醒」给后台管理端（推送失败不影响主流程）
         pushNewOrderNotice(order);
         return getOrder(id);
@@ -456,7 +462,10 @@ public class OrderServiceImpl implements OrderService {
         if (OrderStatusEnum.PENDING_SHIP.getCode().equals(order.getOrderStatus())) {
             autoRefundOnCancel(order);
         }
-        orderMapper.updateStatus(id, OrderStatusEnum.CANCEL.getCode(), null, null, null, LocalDateTime.now());
+        LocalDateTime now = LocalDateTime.now();
+        orderMapper.updateStatus(id, OrderStatusEnum.CANCEL.getCode(), null, null, null, now);
+        integrationOutboxService.enqueue(IntegrationOutboxService.ORDER_CANCELLED,
+                order.getOrderNo(), OrderStatusEnum.CANCEL.getCode(), now);
         // 取消订单退回券：未支付解锁；已支付取消伴随整单退款，已用券在有效期内返还
         couponMapper.releaseLockedByOrder(id);
         couponMapper.releaseUsedByOrder(id, LocalDateTime.now());
@@ -492,7 +501,10 @@ public class OrderServiceImpl implements OrderService {
             restoreStock(order.getId());
             // 只改状态为取消，不软删除：待付款订单是有效订单记录，超时关闭只是状态流转（pending_pay → cancel），
             // 保留下来用户才能在订单列表看到「这笔订单超时取消了」
-            orderMapper.updateStatus(order.getId(), OrderStatusEnum.CANCEL.getCode(), null, null, null, LocalDateTime.now());
+            LocalDateTime now = LocalDateTime.now();
+            orderMapper.updateStatus(order.getId(), OrderStatusEnum.CANCEL.getCode(), null, null, null, now);
+            integrationOutboxService.enqueue(IntegrationOutboxService.ORDER_CANCELLED,
+                    order.getOrderNo(), OrderStatusEnum.CANCEL.getCode(), now);
             // 超时关闭：退回锁定中的券
             couponMapper.releaseLockedByOrder(order.getId());
         }

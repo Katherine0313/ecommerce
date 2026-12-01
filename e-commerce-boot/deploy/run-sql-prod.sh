@@ -1,6 +1,6 @@
 #!/bin/bash
-# 在生产服务器上执行指定 SQL 文件：bash run-sql-prod.sh /www/java/sql/xxx.sql
-# 读取 /www/java/.env 的数据库账号，自动连本机 MySQL。
+# 在生产服务器上执行指定 SQL 文件：bash run-sql-prod.sh /www/java/ecommerce-boot/sql/xxx.sql
+# 读取 /www/java/ecommerce-boot/.env 的数据库账号，自动连本机 MySQL。
 set -euo pipefail
 
 if [ $# -lt 1 ]; then
@@ -8,7 +8,7 @@ if [ $# -lt 1 ]; then
   exit 1
 fi
 
-cd /www/java
+cd /www/java/ecommerce-boot
 set -a
 . ./.env
 set +a

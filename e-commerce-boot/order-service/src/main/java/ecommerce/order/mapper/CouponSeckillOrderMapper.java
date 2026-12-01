@@ -33,6 +33,9 @@ public interface CouponSeckillOrderMapper {
 
     long countByCouponIdAndUserId(@Param("couponId") Long couponId, @Param("userId") Long userId);
 
+    // 已占用库存的订单数（待支付 / 已支付 / 已退款；退款按现状不回补库存）
+    long countConsumedByCouponId(@Param("couponId") Long couponId);
+
     // 支付成功：待支付 -> 已支付
     int payById(@Param("id") Long id, @Param("payTime") LocalDateTime payTime,
                 @Param("payType") String payType, @Param("couponUserId") Long couponUserId,

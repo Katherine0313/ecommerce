@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="ecommerce.aftersale.mapper.IntegrationAfterSaleMapper">
+
+    <!-- 已退款售后单：退款时间按 refunded_at -> refund_at -> 主表 updated_at 回落 -->
+    <sql id="refundedSelect">
+        SELECT a.id,
+               a.after_sale_no AS afterSaleNo,
+               a.refund_no AS refundNo,
+               a.order_no AS orderNo,
+               a.order_id AS orderId,
+               a.after_sale_type AS afterSaleType,
+               a.status,
+               a.refund_amount AS refundAmount,
+               a.refund_channel AS refundChannel,
+               COALESCE(r1.refunded_at, r1.refund_at, r2.refunded_at, r2.refund_at, a.updated_at) AS refundedAt
+        FROM after_sales a
+        LEFT JOIN after_sale_only_refunds r1 ON r1.after_sale_id = a.id AND r1.is_deleted = 0
+        LEFT JOIN after_sale_returns r2 ON r2.after_sale_id = a.id AND r2.is_deleted = 0
+        WHERE a.is_deleted = 0 AND a.status = 'refunded'
+    </sql>
+
+    <select id="listRefunded" resultType="ecommerce.aftersale.dto.IntegrationAfterSaleRow">
+        <include refid="refundedSelect"/>
+        <if test="orderNo != null and orderNo != ''">
+            AND a.order_no = #{orderNo}
+        </if>
+        <if test="updatedAfter != null">
+            AND a.updated_at &gt;= #{updatedAfter}
+        </if>
+        AND a.id &gt; #{afterId}
+        ORDER BY a.id ASC
+        LIMIT #{limit}
+    </select>
+
+    <select id="findRefundedByAfterSaleNo"
+            resultType="ecommerce.aftersale.dto.IntegrationAfterSaleRow">
+        <include refid="refundedSelect"/>
+          AND a.after_sale_no = #{afterSaleNo}
+        LIMIT 1
+    </select>
+
+</mapper>
