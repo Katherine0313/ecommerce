@@ -296,8 +296,8 @@ const send = () => {
   startThinkingTimer()
 
   abortController = new AbortController()
-  // 60 秒看门狗：流挂死时主动中断，避免按钮一直 loading
-  watchdog = setTimeout(() => abortController.abort(), 60000)
+  // 180 秒总看门狗：覆盖多轮工具与模型调用；单次模型超时由后端控制
+  watchdog = setTimeout(() => abortController.abort(), 180000)
 
   const body = { message: text }
   if (currentId.value) body.conversationId = currentId.value
@@ -341,18 +341,23 @@ const send = () => {
         assistantMsg.content += (assistantMsg.content ? '\n' : '') + (event.text || '')
         scrollToBottom()
         break
-      case 'error':
-        message.error(event.message || 'AI 回复失败')
+      case 'error': {
+        const errorText = event.message || 'AI 回复失败，请稍后重试'
+        markThinkDone()
+        if (!assistantMsg.content) assistantMsg.content = errorText
+        message.error(errorText)
         break
+      }
       case 'done':
       default:
         break
     }
   }, abortController.signal)
       .catch((e) => {
-        if (e?.name === 'AbortError') {
-          message.warning('响应超时，已中断')
-        }
+        const isTimeout = e?.name === 'AbortError'
+        const errorText = isTimeout ? '响应等待超时，请重新发送或稍后重试' : 'AI 连接中断，请重新发送或稍后重试'
+        if (!assistantMsg.content) assistantMsg.content = errorText
+        if (isTimeout) message.warning('响应超时，已中断')
         // 其余错误已在 api 层提示
       })
       .finally(() => {

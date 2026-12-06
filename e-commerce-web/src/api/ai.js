@@ -28,7 +28,7 @@ function handleStreamAuthError(res, data) {
  *
  * @param {{message: string, conversationId?: number, roleId?: number}} body
  * @param {(event: object) => void} onEvent 每收到一个完整事件回调一次
- * @param {AbortSignal} [signal] 外部中断（60 秒看门狗 / 用户取消）
+ * @param {AbortSignal} [signal] 外部中断（180 秒总看门狗 / 用户取消）
  */
 export async function chatStream(body, onEvent, signal) {
   const baseURL = import.meta.env.VITE_API_BASE_URL || ''
@@ -61,34 +61,49 @@ export async function chatStream(body, onEvent, signal) {
   const decoder = new TextDecoder('utf-8')
   let buffer = ''
   let pendingData = []
+  let receivedTerminalEvent = false
 
   // 空行 = 一个 SSE 事件结束；同一事件可能有多行 data:
   const dispatch = () => {
     if (!pendingData.length) return
     const text = pendingData.join('\n')
     pendingData = []
+    let event
     try {
-      onEvent(JSON.parse(text))
+      event = JSON.parse(text)
     } catch (e) {
-      // 心跳/非 JSON 行直接忽略
+      // 只忽略心跳/非 JSON 行，不能吞掉事件回调自身的异常
+      return
     }
+    if (event.type === 'done' || event.type === 'error') receivedTerminalEvent = true
+    onEvent(event)
   }
 
-  while (true) {
-    const { done, value } = await reader.read()
-    if (done) break
-    buffer += decoder.decode(value, { stream: true })
-    const lines = buffer.split(/\r?\n/)
-    buffer = lines.pop() // 最后一段可能不完整，留给下一轮
-    for (const line of lines) {
-      if (line === '') {
-        dispatch()
-      } else if (line.startsWith('data:')) {
-        pendingData.push(line.slice(5).trimStart())
+  try {
+    while (true) {
+      const { done, value } = await reader.read()
+      if (done) break
+      buffer += decoder.decode(value, { stream: true })
+      const lines = buffer.split(/\r?\n/)
+      buffer = lines.pop() // 最后一段可能不完整，留给下一轮
+      for (const line of lines) {
+        if (line === '') {
+          dispatch()
+        } else if (line.startsWith('data:')) {
+          pendingData.push(line.slice(5).trimStart())
+        }
       }
     }
+    dispatch() // 流末尾可能没有结尾空行，兜底派发
+    // HTTP 200 也可能只有 meta 就被上游提前断流，不能当成正常完成
+    if (!receivedTerminalEvent) throw new Error('AI 响应提前结束')
+  } catch (e) {
+    if (e?.name === 'AbortError') throw e
+    message.error('AI 连接中断，请检查网络后重试')
+    throw e
+  } finally {
+    reader.releaseLock()
   }
-  dispatch() // 流末尾可能没有结尾空行，兜底派发
 }
 
 // 会话列表（按时间倒序由前端排序）

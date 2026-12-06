@@ -46,7 +46,7 @@ class Settings:
     rate_limit_window_seconds: int = int(_env("AI_RATE_WINDOW_SECONDS", "900"))
     rate_limit_per_window: int = int(_env("AI_RATE_PER_WINDOW", "100"))
     rate_limit_per_day: int = int(_env("AI_RATE_PER_DAY", "2000"))
-    # 整条回复的超时，必须小于前端 60s 看门狗
+    # 单次模型调用超时；前端 180s 总看门狗负责覆盖多轮工具与模型调用
     stream_total_timeout_seconds: float = float(_env("AI_STREAM_TOTAL_TIMEOUT", "55"))
 
     # ===== 大模型（硅基流动，OpenAI 兼容协议）=====

@@ -114,6 +114,8 @@ else
     trap 'rm -rf \"\$tmp\"' EXIT
     tar xzf - -C \"\$tmp\"
     chown -R www:www \"\$tmp\"
+    # Windows 打包的 tar 权限位是 600，不修正会让 nginx(www) 读不到静态资源（403）
+    chmod -R a+rX \"\$tmp\"
     rsync -a --delete \
       --exclude '.env' --exclude '.htaccess' --exclude '.user.ini' \
       --exclude '.well-known' --exclude 'public' \
