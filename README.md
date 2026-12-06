@@ -57,7 +57,6 @@ GitHub：<https://github.com/Katherine0313/ecommerce.git>
 <tr><td><code>order-service</code></td><td>购物车、地址、订单、模拟支付、配送、优惠券、秒杀、评价、财务及报表，RabbitMQ 消息生产与消费</td></tr>
 <tr><td><code>aftersale-service</code></td><td>仅退款、退货退款、换货补发及售后审核</td></tr>
 <tr><td><code>system-service</code></td><td>系统管理、操作与登录日志、系统监控、接口及数据库管理</td></tr>
-<tr><td><code>file-service</code></td><td>独立文件服务骨架</td></tr>
 <tr><td><code>common</code></td><td>JWT 与内部接口鉴权、操作日志、慢 SQL 采集、定时任务、异常处理等公共能力</td></tr>
 </table>
 
