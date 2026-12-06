@@ -2,7 +2,7 @@
 # 使用前：
 #   1. 每个服务目录放好 Dockerfile + 一个 jar
 #   2. 本文件同目录放 .env（从 .env.example 复制并填值）
-#   3. 先起 redis + nacos，等就绪再起其它服务
+#   3. 先起 redis + rabbitmq + nacos，等就绪再起其它服务
 services:
   # Redis：服务间走 my-net 内网（容器名 redis:6379）。
   # 额外绑 127.0.0.1:16379 仅供 SSH 隧道远程查看（RedisInsight），不绑 0.0.0.0，公网访问不到。
@@ -18,6 +18,27 @@ services:
     volumes:
       # AOF 落盘，容器重建数据不丢
       - ./redis-data:/data
+    networks:
+      - my-net
+
+  # RabbitMQ：秒杀异步下单、订单 30 分钟延迟关单、后台来单提醒跨实例广播共用。
+  # 账号密码取自 .env 的 RABBITMQ_USERNAME / RABBITMQ_PASSWORD（必须与业务服务连 broker 用的值一致）。
+  # 5672 只走 Docker 内网；15672 管理台只绑本机，经 ssh -L 15672:127.0.0.1:15672 隧道访问。
+  # 默认 vhost 即业务 vhost（/ecommerce）；若开启 ERP 集成 Outbox（ORDER_OUTBOX_ENABLED=true），
+  # 需在管理台手工新建 /erp vhost 并给该账号授权，否则 Outbox 连接会失败。
+  rabbitmq:
+    image: rabbitmq:3.13-management
+    container_name: rabbitmq
+    restart: always
+    environment:
+      RABBITMQ_DEFAULT_USER: "${RABBITMQ_USERNAME}"
+      RABBITMQ_DEFAULT_PASS: "${RABBITMQ_PASSWORD}"
+      RABBITMQ_DEFAULT_VHOST: "${RABBITMQ_VHOST:-/ecommerce}"
+    ports:
+      - "127.0.0.1:15672:15672"
+    volumes:
+      # 消息、队列定义、用户权限持久化，容器重建不丢
+      - ./rabbitmq-data:/var/lib/rabbitmq
     networks:
       - my-net
 
@@ -79,6 +100,7 @@ services:
     restart: always
     depends_on:
       - nacos
+      - rabbitmq
     env_file: .env
     extra_hosts:
       - "host.docker.internal:host-gateway"
@@ -118,19 +140,6 @@ services:
     volumes:
       # 头像落盘 upload/avatar
       - ./upload:/app/upload
-    networks:
-      - my-net
-
-  file-service:
-    image: "${REGISTRY:-local}/file-service:${TAG:-latest}"
-    build: ./file-service
-    container_name: file-service
-    restart: always
-    depends_on:
-      - nacos
-    env_file: .env
-    extra_hosts:
-      - "host.docker.internal:host-gateway"
     networks:
       - my-net
 
@@ -187,7 +196,6 @@ services:
       - order-service
       - aftersale-service
       - user-service
-      - file-service
       - system-service
       - ai-service
     env_file: .env

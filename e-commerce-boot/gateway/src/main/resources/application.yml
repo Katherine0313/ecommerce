@@ -51,12 +51,6 @@ spring:
                 - Path=/user-service/v3/api-docs
               filters:
                 - RewritePath=/user-service/(?<segment>.*), /$\{segment}
-            - id: file-service-api-docs
-              uri: lb://file-service
-              predicates:
-                - Path=/file-service/v3/api-docs
-              filters:
-                - RewritePath=/file-service/(?<segment>.*), /$\{segment}
             - id: system-service-api-docs
               uri: lb://system-service
               predicates:
@@ -243,7 +237,5 @@ springdoc:
         url: /aftersale-service/v3/api-docs
       - name: 用户 user-service
         url: /user-service/v3/api-docs
-      - name: 文件 file-service
-        url: /file-service/v3/api-docs
       - name: 系统 system-service
         url: /system-service/v3/api-docs

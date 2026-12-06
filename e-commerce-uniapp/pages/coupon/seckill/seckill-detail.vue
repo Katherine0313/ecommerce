@@ -75,8 +75,11 @@
 <script>
 	import {
 		createSeckillOrder,
+		getMySeckillOrders,
 		getSeckillDetail,
-		paySeckillOrder
+		getSeckillOrder,
+		paySeckillOrder,
+		querySeckillQueueResult
 	} from '../../../api/seckill.js'
 	import { ensureLogin } from '../../../utils/auth.js'
 	import PayPopup from '../../../components/pay-popup.vue'
@@ -95,7 +98,10 @@
 				submitting: false,
 				paying: false,
 				showPayPopup: false,
-				pendingOrder: null
+				pendingOrder: null,
+				// 异步排队状态
+				queuing: false,
+				queueRequestId: null
 			}
 		},
 		computed: {
@@ -164,15 +170,92 @@
 				this.submitting = true
 				ensureLogin()
 					.then(() => createSeckillOrder(this.couponId))
-					.then((order) => {
-						// 下单成功：拉起模拟支付弹窗，输满 6 位密码后调 /pay
-						this.pendingOrder = order
-						this.showPayPopup = true
+					.then((data) => {
+						// 同步降级：后端返回 { status: SUCCESS, orderNo }
+						if (data && data.status === 'SUCCESS' && data.orderNo) {
+							this.openPayPopup(data)
+							return
+						}
+						// 异步模式：拿到 QUEUED 立即开始轮询
+						if (data && data.status === 'QUEUED' && data.requestId) {
+							this.queuing = true
+							this.queueRequestId = data.requestId
+							uni.showLoading({ title: '排队中...', mask: true })
+							this.pollQueueResult(data.requestId, 0)
+							return
+						}
+						uni.showToast({ title: '下单异常，请刷新后重试', icon: 'none' })
 					})
-					.catch(() => {})
+					.catch((err) => {
+						this.handleBuyError(err)
+					})
 					.finally(() => {
 						this.submitting = false
 					})
+			},
+			/** 下单失败兜底：一人一单被拦截时，取出该券的待支付订单直接拉起支付 */
+			handleBuyError(err) {
+				const msg = (err && (err.message || err.msg)) || ''
+				if (msg.indexOf('每个用户只能购买一次') === -1) return
+				getMySeckillOrders(1, 50, 1)
+					.then((page) => {
+						const order = ((page && page.list) || [])
+							.find((o) => String(o.couponId) === String(this.couponId))
+						if (!order) {
+							uni.showToast({ title: '该券每人限购 1 张，你已购买过', icon: 'none' })
+							return
+						}
+						uni.showToast({ title: '你已抢到该券，请继续支付', icon: 'none' })
+						this.openPayPopup({ orderNo: order.orderNo })
+					})
+					.catch(() => {})
+			},
+			/** 排队结果轮询：每 800ms 一次，最多 60 次（约 48 秒），防消费者异常时无限等 */
+			pollQueueResult(requestId, attempt) {
+				const MAX = 60
+				if (attempt >= MAX) {
+					uni.hideLoading()
+					this.queuing = false
+					this.queueRequestId = null
+					uni.showToast({ title: '排队超时，稍后在订单页查看', icon: 'none', duration: 2500 })
+					return
+				}
+				querySeckillQueueResult(requestId)
+					.then((result) => {
+						if (!result) {
+							this.pollQueueResult(requestId, attempt + 1)
+							return
+						}
+						if (result.status === 'SUCCESS') {
+							uni.hideLoading()
+							this.queuing = false
+							this.queueRequestId = null
+							this.openPayPopup({ orderNo: result.orderNo })
+						} else if (result.status === 'FAILED') {
+							uni.hideLoading()
+							this.queuing = false
+							this.queueRequestId = null
+							uni.showToast({ title: result.message || '下单失败', icon: 'none', duration: 2200 })
+							this.load() // 失败通常意味着 DB 库存已同步，刷新库存显示
+						} else {
+							// 仍然 QUEUED，继续轮询
+							setTimeout(() => this.pollQueueResult(requestId, attempt + 1), 800)
+						}
+					})
+					.catch(() => {
+						setTimeout(() => this.pollQueueResult(requestId, attempt + 1), 800)
+					})
+			},
+			/** 拿到 orderNo 拉起支付弹窗：查询订单详情后填 pendingOrder */
+			openPayPopup({ orderNo }) {
+				getSeckillOrder(orderNo).then((order) => {
+					this.pendingOrder = order || { orderNo: orderNo, payAmount: this.detail ? this.detail.seckillPrice : 0 }
+					this.showPayPopup = true
+				}).catch(() => {
+					// 详情查不到也要让用户能付，兜底构造
+					this.pendingOrder = { orderNo: orderNo, payAmount: this.detail ? this.detail.seckillPrice : 0 }
+					this.showPayPopup = true
+				})
 			},
 			closePay() {
 				this.showPayPopup = false

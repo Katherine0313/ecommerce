@@ -22,9 +22,6 @@
 			</view>
 		</view>
 
-		<!-- 处理进度（售后变更记录） -->
-		<after-sale-log-list :logs="logs" />
-
 		<!-- 模块2：退货方式（自行寄回未回填时可点击去回填） -->
 		<view class="row-card" @click="handleReturnWayClick">
 			<text class="row-label">{{ returnWayText }}</text>

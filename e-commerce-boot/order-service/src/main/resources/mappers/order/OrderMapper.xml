@@ -181,6 +181,17 @@
         WHERE id = #{id}
     </update>
 
+    <!-- 超时关单（MQ 延迟消息 + 定时轮询共同调用）：只有当前仍是待付款(1)才改取消(6)，
+         影响行数为 0 说明已被支付/取消，调用方据此跳过库存回补，避免重复回补 -->
+    <update id="cancelIfPendingPay">
+        UPDATE orders
+        SET order_status = 6,
+            updated_at = #{now}
+        WHERE id = #{id}
+          AND order_status = 1
+          AND is_deleted = 0
+    </update>
+
     <!-- 条件状态流转：WHERE 带上原状态，防并发双击插出两条记录
          影响行数为 0 说明状态已被别人改过，调用方据此抛 409
          只用于「待发货(3) → 已发货(4)」这一种流转 -->

@@ -114,6 +114,17 @@ seckill:
   async:
     enabled: ${SECKILL_ASYNC_ENABLED:true}
 
+# 订单 MQ 开关
+mq:
+  # 待付款 30 分钟延迟关单（TTL + DLX）：false = 不投递延迟消息，只靠定时轮询关单
+  order:
+    timeout:
+      enabled: ${ORDER_TIMEOUT_MQ_ENABLED:true}
+  # 后台来单提醒跨实例广播（fanout）：false = 只推本机 WebSocket 连接
+  ws:
+    fanout:
+      enabled: ${WS_FANOUT_MQ_ENABLED:true}
+
 # 动态定时任务：从 admin_monitor_task 读取启用任务，本服务只调度有对应 Runner 的行
 monitor:
   # 慢 SQL 采集：只记超过阈值的语句，写入 admin_db_slow_sql 供数据库监控页展示

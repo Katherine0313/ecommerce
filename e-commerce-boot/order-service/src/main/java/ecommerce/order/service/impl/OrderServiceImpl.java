@@ -27,6 +27,8 @@ import ecommerce.order.mapper.ProductMapper;
 import ecommerce.order.mapper.ProductReviewMapper;
 import ecommerce.order.mapper.ProductSkuMapper;
 import ecommerce.order.mapper.UserMapper;
+import ecommerce.order.mq.OrderDelayMessagePublisher;
+import ecommerce.order.mq.WsBroadcastPublisher;
 import ecommerce.order.service.CouponPricingService;
 import ecommerce.order.service.FinanceReceiptService;
 import ecommerce.order.service.IntegrationOutboxService;
@@ -42,7 +44,6 @@ import ecommerce.order.vo.OrderItemVO;
 import ecommerce.order.vo.OrderVO;
 import ecommerce.order.wechat.WeChatSubscribeMessageClient;
 import ecommerce.order.wechat.WeChatSubscribeMessageClient.SendResult;
-import ecommerce.order.ws.WebSocketSessionRegistry;
 import ecommerce.task.MonitoredTask;
 import ecommerce.utils.UserContext;
 import lombok.extern.slf4j.Slf4j;
@@ -88,7 +89,8 @@ public class OrderServiceImpl implements OrderService {
     private final CartMapper cartMapper;
     private final ProductReviewMapper productReviewMapper;
     private final ObjectMapper objectMapper;
-    private final WebSocketSessionRegistry webSocketSessionRegistry;
+    private final WsBroadcastPublisher wsBroadcastPublisher;
+    private final OrderDelayMessagePublisher orderDelayMessagePublisher;
     private final AfterSaleRefundMapper afterSaleRefundMapper;
     private final UserMapper userMapper;
     private final WeChatSubscribeMessageClient weChatSubscribeMessageClient;
@@ -104,7 +106,8 @@ public class OrderServiceImpl implements OrderService {
     public OrderServiceImpl(OrderMapper orderMapper, OrderItemMapper orderItemMapper, ProductMapper productMapper,
                             ProductSkuMapper skuMapper,
                             CartMapper cartMapper, ProductReviewMapper productReviewMapper,
-                            ObjectMapper objectMapper, WebSocketSessionRegistry webSocketSessionRegistry,
+                            ObjectMapper objectMapper, WsBroadcastPublisher wsBroadcastPublisher,
+                            OrderDelayMessagePublisher orderDelayMessagePublisher,
                             AfterSaleRefundMapper afterSaleRefundMapper, UserMapper userMapper,
                             WeChatSubscribeMessageClient weChatSubscribeMessageClient,
                             WeChatSubscribeProperties subscribeProperties,
@@ -122,7 +125,8 @@ public class OrderServiceImpl implements OrderService {
         this.cartMapper = cartMapper;
         this.productReviewMapper = productReviewMapper;
         this.objectMapper = objectMapper;
-        this.webSocketSessionRegistry = webSocketSessionRegistry;
+        this.wsBroadcastPublisher = wsBroadcastPublisher;
+        this.orderDelayMessagePublisher = orderDelayMessagePublisher;
         this.afterSaleRefundMapper = afterSaleRefundMapper;
         this.userMapper = userMapper;
         this.weChatSubscribeMessageClient = weChatSubscribeMessageClient;
@@ -284,6 +288,9 @@ public class OrderServiceImpl implements OrderService {
                 .build();
         orderMapper.insert(order);
 
+        // 投递 30 分钟延迟关单消息（事务提交后才真正发到 MQ）；投递失败由轮询任务兜底
+        orderDelayMessagePublisher.publish(order);
+
         // 写订单明细（回填 orderId）
         for (OrderItem item : orderItems) {
             item.setOrderId(order.getId());
@@ -428,7 +435,8 @@ public class OrderServiceImpl implements OrderService {
         );
         try {
             String json = objectMapper.writeValueAsString(msg);
-            webSocketSessionRegistry.broadcast(json);
+            // 走 fanout 交换机广播：多实例部署时其他实例上的后台连接也能收到
+            wsBroadcastPublisher.broadcast(json);
         } catch (Exception e) {
             log.warn("推送新订单提醒失败: {}", e.getMessage());
         }
@@ -485,7 +493,7 @@ public class OrderServiceImpl implements OrderService {
         return buildLogistics(getOwnedOrder(id));
     }
 
-    /** 超时关闭待付款订单：执行周期由后台动态任务配置控制，默认每分钟一次 */
+    /** 超时关闭待付款订单：执行周期由后台动态任务配置控制，默认每分钟一次。MQ 延迟消息的兜底通道 */
     @Transactional
     @MonitoredTask(name = "closeExpiredOrders", description = "超时关闭待付款订单并恢复库存",
             cron = "每 60 秒")
@@ -498,19 +506,46 @@ public class OrderServiceImpl implements OrderService {
             if (latest == null || !latest.getOrderStatus().equals(OrderStatusEnum.PENDING_PAY.getCode())) {
                 continue;
             }
-            restoreStock(order.getId());
-            // 只改状态为取消，不软删除：待付款订单是有效订单记录，超时关闭只是状态流转（pending_pay → cancel），
-            // 保留下来用户才能在订单列表看到「这笔订单超时取消了」
-            LocalDateTime now = LocalDateTime.now();
-            orderMapper.updateStatus(order.getId(), OrderStatusEnum.CANCEL.getCode(), null, null, null, now);
-            integrationOutboxService.enqueue(IntegrationOutboxService.ORDER_CANCELLED,
-                    order.getOrderNo(), OrderStatusEnum.CANCEL.getCode(), now);
-            // 超时关闭：退回锁定中的券
-            couponMapper.releaseLockedByOrder(order.getId());
+            closeExpiredOrder(latest);
         }
         if (!expired.isEmpty()) {
             log.info("超时关闭待付款订单 {} 条", expired.size());
         }
+    }
+
+    /**
+     * 延迟消息触发的单笔超时关单。
+     * <p>
+     * 与轮询任务同样做二次确认：已支付 / 已取消 / 未到超时时间都不动，返回 false。
+     */
+    @Override
+    @Transactional
+    public boolean closeExpiredPendingPayOrder(Long orderId) {
+        Order order = orderMapper.findById(orderId);
+        if (order == null || !OrderStatusEnum.PENDING_PAY.getCode().equals(order.getOrderStatus())) {
+            return false;
+        }
+        // 消息可能比事务提交早到、或系统时钟有偏差：严格按 createdAt + 30 分钟再判一次
+        if (order.getCreatedAt() == null
+                || order.getCreatedAt().plusSeconds(PENDING_PAY_TIMEOUT_SECONDS).isAfter(LocalDateTime.now())) {
+            return false;
+        }
+        return closeExpiredOrder(order);
+    }
+
+    /** 超时关单公共动作：状态改取消 → 恢复库存 → 发集成事件 → 释放锁定的券；已被并发处理返回 false */
+    private boolean closeExpiredOrder(Order order) {
+        LocalDateTime now = LocalDateTime.now();
+        // 条件更新：延迟消息与定时轮询可能同时命中同一订单，只有改成功的一方才能回补库存
+        if (orderMapper.cancelIfPendingPay(order.getId(), now) == 0) {
+            return false;
+        }
+        restoreStock(order.getId());
+        integrationOutboxService.enqueue(IntegrationOutboxService.ORDER_CANCELLED,
+                order.getOrderNo(), OrderStatusEnum.CANCEL.getCode(), now);
+        // 超时关闭：退回锁定中的券
+        couponMapper.releaseLockedByOrder(order.getId());
+        return true;
     }
 
     /**

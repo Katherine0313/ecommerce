@@ -1,35 +1,25 @@
 package ecommerce.system.support;
 
-import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
-
 /**
- * 后台密码工具：新密码统一 BCrypt，兼容历史明文密码。
+ * 后台密码工具：开发期明文存储，不做任何加密。
  * <p>
- * 历史 admin 表存的是明文；首次登录成功后会自动升级为 BCrypt。
+ * 保留统一入口，避免各处散落比较逻辑；后续若要加密只需改这里。
  */
 public final class PasswordUtil {
-
-    private static final BCryptPasswordEncoder ENCODER = new BCryptPasswordEncoder();
 
     private PasswordUtil() {
     }
 
+    /** 明文存储：原样返回 */
     public static String encode(String rawPassword) {
-        return ENCODER.encode(rawPassword);
+        return rawPassword;
     }
 
-    /** 是否是 BCrypt 密文 */
-    public static boolean isEncoded(String password) {
-        return password != null && password.startsWith("$2");
-    }
-
-    /** 兼容校验：BCrypt 走 matches，历史明文直接比较 */
+    /** 明文比对 */
     public static boolean matches(String rawPassword, String storedPassword) {
         if (rawPassword == null || storedPassword == null) {
             return false;
         }
-        return isEncoded(storedPassword)
-                ? ENCODER.matches(rawPassword, storedPassword)
-                : storedPassword.equals(rawPassword);
+        return storedPassword.equals(rawPassword);
     }
 }

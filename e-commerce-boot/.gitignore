@@ -36,8 +36,6 @@ dist/
 ### Claude Code 本地配置 ###
 .claude/
 
-### 个人文档（简历等，绝不入库） ###
-*.docx
 
 ### 本地配置与密钥（不要提交） ###
 application-dev.yml
@@ -50,7 +48,6 @@ HELP.md
 ### 文档：只保留 sql 迁移脚本 / 规划三件套 / 图片资源 ###
 docs/*
 !docs/sql/
-!docs/planning/
 !docs/images/
 
 ### 生产部署密钥（不要提交）###

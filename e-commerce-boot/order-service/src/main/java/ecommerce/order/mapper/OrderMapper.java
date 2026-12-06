@@ -71,6 +71,12 @@ public interface OrderMapper {
                      @Param("now") LocalDateTime now);
 
     /**
+     * 超时关单条件更新：仅当仍为待付款(1)且未删除时改取消(6)。
+     * 返回 0 表示已被支付/取消，调用方应跳过库存回补，避免延迟消息与轮询重复回补。
+     */
+    int cancelIfPendingPay(@Param("id") Long id, @Param("now") LocalDateTime now);
+
+    /**
      * 条件状态流转：只有当前状态 == fromStatus 时才更新（用于发货，防并发双击）。
      * 返回影响行数，0 表示状态已被别人改过，调用方应抛 409。
      */

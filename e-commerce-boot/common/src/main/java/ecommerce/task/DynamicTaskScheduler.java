@@ -25,7 +25,7 @@ import java.util.concurrent.atomic.AtomicLong;
  * 其余行忽略。每 30 秒增量同步一次：新增/修改 cron/启停都会在 30 秒内生效，无需重启。
  * <p>
  * 仅当配置 monitor.dynamic-task.enabled=true 时装配（目前只有 auth-service / order-service
- * 需要），避免网关、file-service 这类没有数据库的服务启动失败。
+ * 需要），避免网关这类没有数据库的服务启动失败。
  */
 @Slf4j
 @Component

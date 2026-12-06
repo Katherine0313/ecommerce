@@ -7,11 +7,12 @@
       @ok="submit"
       @cancel="close"
       @update:visible="v => emit('update:visible', v)"
+      wrap-class-name="guide-rcpt-form"
   >
     <a-form layout="vertical">
       <a-row :gutter="16">
         <a-col :span="16">
-          <a-form-item label="入库类型" required>
+          <a-form-item label="入库类型" required data-guide="stk-type">
             <a-radio-group v-model:value="form.bizType">
               <a-radio value="PURCHASE">采购入库</a-radio>
               <a-radio value="RETURN">退货归还</a-radio>
@@ -33,9 +34,9 @@
     <!-- 明细行 -->
     <div class="section-title">
       入库明细
-      <a-button type="link" style="padding-left: 8px" @click="addRow">+ 添加行</a-button>
+      <a-button type="link" style="padding-left: 8px" data-guide="stk-addrow" @click="addRow">+ 添加行</a-button>
     </div>
-    <a-table :dataSource="rows" :pagination="false" size="small" row-key="rowKey" bordered>
+    <a-table :dataSource="rows" :pagination="false" size="small" row-key="rowKey" bordered data-guide="stk-table">
       <a-table-column title="SKU 搜索（商品 / 编码）">
         <template #default="{ record }">
           <!-- 选中后改用紧凑 div 展示：a-select 的回显文案太长会把整个表格列宽挤变形 -->

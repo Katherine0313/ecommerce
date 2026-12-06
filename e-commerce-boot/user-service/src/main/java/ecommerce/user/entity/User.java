@@ -30,8 +30,8 @@ public class User {
     private String username;
     private String phone;
     /**
-     * PC 商城登录密码（BCrypt）。
-     * select=false：常规查询不把密文带到业务层，登录时由 UserMapper.findForLoginByUsername/ByPhone 单独读取。
+     * PC 商城登录密码（开发期明文存储，不做加密）。
+     * select=false：常规查询不把密码带到业务层，登录时由 UserMapper.findForLoginByUsername/ByPhone 单独读取。
      */
     @TableField(select = false)
     private String password;

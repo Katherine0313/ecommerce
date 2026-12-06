@@ -9,8 +9,6 @@ services:
     image: ccr.ccs.tencentyun.com/jiemi-ecommerce/aftersale-service:20261105-p2-1502dad-dirty
   user-service:
     image: ccr.ccs.tencentyun.com/jiemi-ecommerce/user-service:20261105-p2-1502dad-dirty
-  file-service:
-    image: ccr.ccs.tencentyun.com/jiemi-ecommerce/file-service:20261105-p2-1502dad-dirty
   system-service:
     image: ccr.ccs.tencentyun.com/jiemi-ecommerce/system-service:20261105-p2-1502dad-dirty
   ai-service:

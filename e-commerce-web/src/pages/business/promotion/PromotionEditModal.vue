@@ -13,16 +13,16 @@
 
     <a-spin :spinning="loading">
       <a-form :model="form" :label-col="{ span: 4 }" :disabled="editingReadonly">
-        <a-form-item label="活动名称" required>
+        <a-form-item label="活动名称" required data-guide="pm-name">
           <a-input v-model:value="form.name" placeholder="方便运营识别的活动名称" :maxlength="60" />
         </a-form-item>
-        <a-form-item label="促销类型" required>
+        <a-form-item label="促销类型" required data-guide="pm-type">
           <a-radio-group v-model:value="form.type" @change="handleTypeChange">
             <a-radio value="DIRECT">直减（改商品价）</a-radio>
             <a-radio value="FULL_REDUCE">满减（改商品小计）</a-radio>
           </a-radio-group>
         </a-form-item>
-        <a-form-item label="玩法" required>
+        <a-form-item label="玩法" required data-guide="pm-rule">
           <a-select v-model:value="form.ruleType" :options="ruleTypeOptions" style="width: 220px"
                     @change="handleRuleTypeChange" />
         </a-form-item>
@@ -36,7 +36,7 @@
             <a-radio value="PRODUCT">指定商品</a-radio>
           </a-radio-group>
         </a-form-item>
-        <a-form-item label="活动时间" required>
+        <a-form-item label="活动时间" required data-guide="pm-time">
           <a-range-picker v-model:value="form.range" show-time style="width: 100%"
                           value-format="YYYY-MM-DD HH:mm:ss" :placeholder="['开始时间', '结束时间']" />
         </a-form-item>
@@ -45,7 +45,7 @@
         </a-form-item>
 
         <!-- 直减类：选商品 + 逐个设置活动价 -->
-        <a-form-item v-if="needProductSelect" label="活动商品" required>
+        <a-form-item v-if="needProductSelect" label="活动商品" required data-guide="pm-product">
           <a-select v-model:value="form.productIds" mode="multiple" show-search option-filter-prop="label"
                     :options="productOptions" placeholder="搜索并选择商品" style="width: 100%"
                     :max-tag-count="8" />
@@ -110,7 +110,7 @@
       </div>
       <div class="footer-right">
         <a-button @click="close">取消</a-button>
-        <a-button v-if="!editingReadonly" type="primary" :loading="saving" @click="handleSubmit">保存</a-button>
+        <a-button v-if="!editingReadonly" type="primary" data-guide="pm-save" :loading="saving" @click="handleSubmit">保存</a-button>
       </div>
     </div>
   </a-modal>

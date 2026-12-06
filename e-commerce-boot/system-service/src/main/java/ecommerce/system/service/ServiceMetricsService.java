@@ -28,10 +28,10 @@ public class ServiceMetricsService {
 
     private static final long CACHE_MS = 30_000L;
 
-    /** 监控目标：8 个 Java 服务（网关 + 6 业务 + 本服务） */
+    /** 监控目标：7 个 Java 服务（网关 + 5 业务 + 本服务） */
     private static final List<String> SERVICES = List.of(
             "gateway", "auth-service", "product-service", "order-service",
-            "aftersale-service", "user-service", "file-service", "system-service");
+            "aftersale-service", "user-service", "system-service");
 
     private final DiscoveryClient discoveryClient;
     private final RestClient restClient;

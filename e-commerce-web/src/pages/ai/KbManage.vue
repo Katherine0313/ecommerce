@@ -33,14 +33,15 @@
         <a-button v-permission="'ai:chat:use'" style="margin-right: 8px" @click="downloadTemplate">
           下载模板
         </a-button>
-        <a-button v-permission="'ai:chat:use'" style="margin-right: 8px" @click="importVisible = true">
+        <a-button v-permission="'ai:chat:use'" style="margin-right: 8px" data-guide="kb-import" @click="importVisible = true">
           <UploadOutlined />
           批量导入
         </a-button>
-        <a-button v-permission="'ai:chat:use'" type="primary" @click="openCreate">
+        <a-button v-permission="'ai:chat:use'" type="primary" data-guide="kb-new" @click="openCreate">
           <PlusOutlined />
           新建条目
         </a-button>
+        <a-button type="link" size="small" @click="openPageGuide">操作指引</a-button>
       </div>
     </div>
 
@@ -79,7 +80,8 @@
 
     <!-- 新建 / 编辑弹窗 -->
     <a-modal v-model:visible="formVisible" :title="editingId ? '编辑知识条目' : '新建知识条目'"
-             :width="720" :confirm-loading="saving" @ok="handleSubmit">
+             :width="720" :confirm-loading="saving" @ok="handleSubmit"
+             wrap-class-name="guide-kb-form">
       <a-form :model="form" :label-col="{ span: 4 }">
         <a-form-item label="适用范围" required>
           <a-radio-group v-model:value="form.scope">
@@ -91,10 +93,10 @@
           <a-select v-model:value="form.category" style="width: 100%" placeholder="选择或输入分类"
                     allow-clear :options="categoryOptions" />
         </a-form-item>
-        <a-form-item label="问题" required>
+        <a-form-item label="问题" required data-guide="kb-question">
           <a-input v-model:value="form.question" :maxlength="255" placeholder="标准问法，如「多久能收到货？」" />
         </a-form-item>
-        <a-form-item label="答案" required>
+        <a-form-item label="答案" required data-guide="kb-answer">
           <a-textarea v-model:value="form.answer" :rows="4" :maxlength="1000"
                       placeholder="答案原文，直接返回给用户" />
         </a-form-item>
@@ -158,9 +160,10 @@
 </template>
 
 <script setup>
-import { ref, reactive, onMounted } from 'vue'
+import { ref, reactive, onMounted, onBeforeUnmount } from 'vue'
 import { message } from 'ant-design-vue'
 import { SearchOutlined, PlusOutlined, UploadOutlined } from '@ant-design/icons-vue'
+import { autoStartGuide, startGuide } from '@/utils/pageGuide'
 import { listKb, listKbCategories, createKb, updateKb, deleteKb,
          downloadKbTemplate, previewKbImport, confirmKbImport } from '@/api/ai'
 
@@ -392,9 +395,22 @@ function confirmImport() {
       .finally(() => { importing.value = false })
 }
 
+// 页面内「操作指引」按钮：手动启动分步引导
+const openPageGuide = () => startGuide('AiKbManage')
+// 引导进入「问题」步骤时打开新建弹窗；进入「批量导入」步骤前关闭该弹窗
+const openCreateForGuide = () => openCreate()
+const closeFormForGuide = () => { formVisible.value = false }
 onMounted(() => {
   loadCategories()
   loadList()
+  window.addEventListener('page-guide:kb-open-form', openCreateForGuide)
+  window.addEventListener('page-guide:kb-close-form', closeFormForGuide)
+  // 首次进入自动弹一次操作指引（看过或勾过「不再提示」后不再自动弹）
+  setTimeout(() => autoStartGuide('AiKbManage'), 500)
+})
+onBeforeUnmount(() => {
+  window.removeEventListener('page-guide:kb-open-form', openCreateForGuide)
+  window.removeEventListener('page-guide:kb-close-form', closeFormForGuide)
 })
 </script>
 

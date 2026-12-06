@@ -1,7 +1,7 @@
 <template>
   <a-modal :title="modalTitle" v-model:visible="open" width="720px" @ok="handleCategorySubmit" wrap-class-name="drag-modal-addcat">
     <a-form :model="addCategoryForm" ref="categoryFormRef" :rules="categoryFormRules">
-      <a-form-item label="分类层级">
+      <a-form-item label="分类层级" data-guide="cat-level">
         <!-- 编辑时不允许改层级：后端局部更新无法把 parentId 置空 -->
         <a-radio-group v-model:value="addCategoryForm.group" :disabled="editingId !== null">
           <a-radio value="1">一级分类</a-radio>
@@ -9,7 +9,7 @@
         </a-radio-group>
       </a-form-item>
       <div v-if="addCategoryForm.group === '1'">
-        <a-form-item label="分类名称" name="name">
+        <a-form-item label="分类名称" name="name" data-guide="cat-name">
           <a-input v-model:value="addCategoryForm.name" placeholder="填写分类名称" />
         </a-form-item>
         <a-form-item label="分类显示">
@@ -59,7 +59,7 @@
           <a-switch v-model:checked="addCategoryForm.recommend" />
         </a-form-item>
       </div>
-      <a-form-item label="规格模板">
+      <a-form-item label="规格模板" data-guide="cat-spec">
         <div class="spec-template">
           <div class="spec-template-tip">
             新增商品选择该分类时，按下面顺序自动生成规格参数行，并填入默认值，商家只需微调或选择；模板项非必填。参数名可带单位，如「重量(kg)」。

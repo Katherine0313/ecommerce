@@ -10,9 +10,12 @@
     <!-- 用 v-show 而不是 v-if：提交按钮在 Step 2，v-if 会把 Step 1 的 a-form 卸载，
          addGoodsFormRef 变成 null，点「提交商品」时 validate() 直接报 TypeError -->
     <a-card v-show="currentStep === 0" title="商品基础信息">
+      <template #extra>
+        <a-button size="small" type="link" @click="openPageGuide">操作指引</a-button>
+      </template>
       <a-form :model="addGoodsForm" :rules="addGoodsRules" ref="addGoodsFormRef"
               :label-col="{span:3, style:{paddingRight:'5px'}}" :wrapper-col="{span:21}">
-        <a-form-item label="商品分类" name="categoryId" >
+        <a-form-item label="商品分类" name="categoryId" data-guide="g-category">
           <a-cascader
               :options="categoryTree"
               :field-names="{ value: 'id', label: 'name', children: 'children' }"
@@ -22,10 +25,10 @@
               style="max-width:270px"
           />
         </a-form-item>
-        <a-form-item label="商品名称" name="name">
+        <a-form-item label="商品名称" name="name" data-guide="g-name">
           <a-input placeholder="请输入商品名称" v-model:value="addGoodsForm.name" style="width:40%" />
         </a-form-item>
-        <a-form-item label="商品品牌" name="brand">
+        <a-form-item label="商品品牌" name="brand" data-guide="g-brand">
           <a-select placeholder="请选择商品品牌" v-model:value="addGoodsForm.brand" @change="onBrandChange">
             <a-select-option v-for="brand in brandOptions" :value="brand" :key="brand" label="option"></a-select-option>
           </a-select>
@@ -37,7 +40,7 @@
           <a-input v-model:value="addGoodsForm.subTitle" placeholder="请输入商品副标题" />
         </a-form-item>
         <!-- AI 文案助手：内联模式（商品未入库也能用），生成结果一律先进预览区，逐项点「填入」才写表单 -->
-        <a-form-item label="AI 文案">
+        <a-form-item label="AI 文案" data-guide="g-ai">
           <a-space wrap>
             <a-input v-model:value="aiSellingPoints" placeholder="卖点（选填，供 AI 参考）" style="width:200px" allow-clear />
             <a-button size="small" :loading="aiGenerating === 'name'" @click="generateAiCopy('name')">名称</a-button>
@@ -65,7 +68,7 @@
             </div>
           </div>
         </a-form-item>
-        <a-form-item label="商品图片">
+        <a-form-item label="商品图片" data-guide="g-image">
           <a-upload
               :action="uploadAction"
               :headers="uploadHeaders"
@@ -80,7 +83,7 @@
           </a-upload>
           <a-button type="link" size="small" @click="openImageModal('main')">AI 生成主图</a-button>
         </a-form-item>
-        <a-form-item label="商品详情">
+        <a-form-item label="商品详情" data-guide="g-detail">
           <template #label>
             商品详情
             <a-button type="link" size="small" style="padding:0 4px" @click="openImageModal('detail')">AI 详情图</a-button>
@@ -89,7 +92,7 @@
         </a-form-item>
       </a-form>
       <div class="step-actions">
-        <a-button type="primary" @click="nextToStep2">下一步：填写规格</a-button>
+        <a-button type="primary" data-guide="g-next" @click="nextToStep2">下一步：填写规格</a-button>
       </div>
     </a-card>
 
@@ -100,12 +103,12 @@
         <a-divider>销售规格（SKU）</a-divider>
         <SkuEditor ref="skuEditorRef" />
       </a-card>
-      <a-card title="销售信息" class="card">
+      <a-card title="销售信息" class="card" data-guide="g-sales">
         <SalesInfo ref="salesInfoRef" />
       </a-card>
       <div class="step-actions">
         <a-button @click="currentStep = 0">上一步</a-button>
-        <a-button type="primary" @click="handleSubmit">提交商品</a-button>
+        <a-button type="primary" data-guide="g-submit" @click="handleSubmit">提交商品</a-button>
       </div>
     </template>
 
@@ -131,7 +134,7 @@
   </div>
 </template>
 <script setup>
-import {nextTick, onActivated, onMounted, ref, watch} from 'vue'
+import {nextTick, onActivated, onBeforeUnmount, onMounted, ref, watch} from 'vue'
 import {getGoodsList, getBrandList, getCategoryTree, addGoods} from '@/api/products.js'
 import {UploadOutlined} from '@ant-design/icons-vue'
 // 导入消息组件
@@ -145,6 +148,7 @@ import {getToken} from '@/utils/token'
 import {compressImage} from '@/utils/compressImage'
 import {getImageSpec} from '@/utils/image-spec'
 import {generateCopy, generateImage} from '@/api/ai.js'
+import {autoStartGuide, startGuide} from '@/utils/pageGuide'
 
 const imageHost = import.meta.env.VITE_API_BASE_URL
 
@@ -230,11 +234,31 @@ const loadBrand = () => {
         console.log('商品品牌列表加载失败', err)
       })
 }
+// 页面内「操作指引」按钮：手动启动分步引导（无视是否已看过）
+const openPageGuide = () => {
+  startGuide('addGoods')
+}
+// 引导到第 8 步时，PageGuide 会派发事件要求切到第二步：跳过校验直接切，并重建规格模板/规格库
+const gotoStep2ForGuide = () => {
+  currentStep.value = 1
+  nextTick(() => {
+    const path = addGoodsForm.value.categoryId || []
+    const id = path.length ? Number(path[path.length - 1]) : null
+    const node = findCategoryNode(categoryTree.value, id)
+    specsRef.value?.applyTemplate(node?.specTemplate || [])
+    skuEditorRef.value?.setCategory(id ?? null)
+  })
+}
 // 渲染商品列表的表格,在生命周期钩子中调用，确保DOM已就绪再拉取接口
 onMounted(() => {
   loadData()    // 加载商品分页列表数据
   loadBrand()   // 加载品牌下拉选项数据
-
+  window.addEventListener('page-guide:addgoods-goto-step2', gotoStep2ForGuide)
+  // 首次进入自动弹一次操作指引（看过或勾过「不再提示」后不再自动弹）
+  setTimeout(() => autoStartGuide('addGoods'), 800)
+})
+onBeforeUnmount(() => {
+  window.removeEventListener('page-guide:addgoods-goto-step2', gotoStep2ForGuide)
 })
 onActivated(() => {
   getCategoryTree()

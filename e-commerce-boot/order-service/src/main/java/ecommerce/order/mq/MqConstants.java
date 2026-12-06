@@ -23,6 +23,23 @@ public final class MqConstants {
     /** 死信 routing key */
     public static final String DLQ_ROUTING_KEY = "seckill.order.dead";
 
+    /** 后台管理端 WebSocket 广播交换机（fanout，每实例一个匿名队列） */
+    public static final String WS_BROADCAST_EXCHANGE = "ws.broadcast";
+
+    /** 待付款超时延迟队列：TTL 30 分钟，到期转 order.timeout */
+    public static final String ORDER_UNPAID_DELAY_QUEUE = "order.unpaid.delay.30";
+    /** 待付款超时处理队列 */
+    public static final String ORDER_TIMEOUT_QUEUE = "order.timeout.queue";
+    /** 待付款超时死信队列 */
+    public static final String ORDER_TIMEOUT_DLQ = "order.timeout.dlq";
+
+    /** 延迟队列投递 routing key */
+    public static final String ORDER_UNPAID_DELAY_KEY = "order.unpaid.delay";
+    /** 延迟到期关单 routing key */
+    public static final String ORDER_TIMEOUT_KEY = "order.timeout";
+    /** 超时关单死信 routing key */
+    public static final String ORDER_TIMEOUT_DEAD_KEY = "order.timeout.dead";
+
     private MqConstants() {
     }
 }

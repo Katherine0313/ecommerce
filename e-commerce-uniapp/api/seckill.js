@@ -17,8 +17,15 @@ export function getSeckillDetail(couponId) {
 }
 
 // 创建秒杀订单（扣库存、生成待支付订单），对应 POST /api/coupons/seckill/{couponId}/orders，body 为空
+// 异步模式返回 { requestId, status: 'QUEUED' }；同步降级返回 { status: 'SUCCESS', orderNo }
 export function createSeckillOrder(couponId) {
 	return request('/api/coupons/seckill/' + couponId + '/orders', { method: 'POST' })
+}
+
+// 轮询排队结果，对应 GET /api/coupons/seckill/queue/{requestId}
+// 返回 { status: 'QUEUED' | 'SUCCESS' | 'FAILED', orderNo, message }
+export function querySeckillQueueResult(requestId) {
+	return request('/api/coupons/seckill/queue/' + requestId, { method: 'GET' })
 }
 
 // 查询自己的秒杀订单，对应 GET /api/coupons/seckill/orders/{orderNo}

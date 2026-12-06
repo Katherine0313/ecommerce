@@ -57,6 +57,9 @@ public interface OrderService {
     /** 超时关闭待付款订单（定时任务调用） */
     void sweepExpiredPendingPayOrders();
 
+    /** 关闭单笔超时未支付订单（延迟消息调用）；订单已支付/已取消/未到超时时间返回 false */
+    boolean closeExpiredPendingPayOrder(Long orderId);
+
     /** 待付款订单订阅消息提醒（定时任务调用） */
     void sweepUnpaidNotify();
 

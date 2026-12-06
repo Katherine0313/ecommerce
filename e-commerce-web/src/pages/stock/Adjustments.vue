@@ -12,12 +12,14 @@
           <a-input-search placeholder="关联单号" v-model:value="filters.relatedNo" allow-clear @search="onSearch" />
         </a-col>
         <a-col :xs="24" :sm="12" :md="6">
-          <a-range-picker v-model:value="filters.range" style="width: 100%" show-time format="YYYY-MM-DD HH:mm" />
+          <a-range-picker v-model:value="filters.range" style="width: 100%" show-time format="YYYY-MM-DD HH:mm"
+                          :placeholder="['开始时间', '结束时间']" />
         </a-col>
         <a-col :xs="24" :sm="12" :md="10">
+          <a-button type="link" size="small" @click="openPageGuide">操作指引</a-button>
           <a-button type="primary" @click="onSearch">查询</a-button>
           <a-button style="margin-left: 8px" @click="onReset">重置</a-button>
-          <a-button type="primary" style="margin-left: 8px" @click="openCreate">+ 新建调整单</a-button>
+          <a-button type="primary" style="margin-left: 8px" data-guide="adj-new" @click="openCreate">+ 新建调整单</a-button>
         </a-col>
       </a-row>
     </a-card>
@@ -99,8 +101,9 @@
 </template>
 
 <script setup>
-import { ref, reactive, onMounted, nextTick } from 'vue'
+import { ref, reactive, onMounted, onBeforeUnmount, nextTick } from 'vue'
 import { message, Modal } from 'ant-design-vue'
+import { autoStartGuide, startGuide } from '@/utils/pageGuide'
 import { getStockOrders, getStockOrderDetail, cancelStockOrder } from '@/api/stock.js'
 import AdjustmentCreateModal from './AdjustmentCreateModal.vue'
 import StockOrderPrint from './StockOrderPrint.vue'
@@ -176,7 +179,19 @@ const handleCancel = (record) => {
   })
 }
 
-onMounted(loadList)
+// 页面内「操作指引」按钮：手动启动分步引导
+const openPageGuide = () => startGuide('StockAdjustments')
+// 引导到新建步骤时，PageGuide 派发事件要求打开新建调整单弹窗
+const openCreateForGuide = () => openCreate()
+onMounted(() => {
+  loadList()
+  window.addEventListener('page-guide:adj-new-open', openCreateForGuide)
+  // 首次进入自动弹一次操作指引（看过或勾过「不再提示」后不再自动弹）
+  setTimeout(() => autoStartGuide('StockAdjustments'), 500)
+})
+onBeforeUnmount(() => {
+  window.removeEventListener('page-guide:adj-new-open', openCreateForGuide)
+})
 </script>
 
 <style scoped>

@@ -113,7 +113,6 @@ public class AuthServiceImpl implements AuthService {
         }
         // 4. 按用户名查管理员；查不到或密码不符统一回「用户名或密码错误」，不暴露账号是否存在
         Admin admin = adminMapper.findByUsername(username);
-        // BCrypt 密文走 matches，历史明文账号首次登录成功后自动升级为 BCrypt
         if (admin == null || !PasswordUtil.matches(dto.getPassword(), admin.getPassword())) {
             long failures = recordLoginFailure(username, clientIp);
             boolean locked = failures >= maxFailCount;
@@ -133,11 +132,6 @@ public class AuthServiceImpl implements AuthService {
             recordLoginLog(admin.getId(), username, LoginResult.USER_DISABLED,
                     "账号已停用", clientIp, userAgent);
             throw new BusinessException(HttpStatus.FORBIDDEN, "账号已停用");
-        }
-        // 历史明文密码升级为 BCrypt（失败不影响本次登录）
-        if (!PasswordUtil.isEncoded(admin.getPassword())) {
-            adminMapper.updatePassword(admin.getId(), PasswordUtil.encode(dto.getPassword()),
-                    LocalDateTime.now());
         }
         // 7. 签发管理员令牌：claims 带上 username/role/id，前端解 payload 做权限判断
         AdminLoginVO result = buildLoginResult(admin, clientIp, userAgent);

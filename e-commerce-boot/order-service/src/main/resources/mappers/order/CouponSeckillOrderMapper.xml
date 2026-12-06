@@ -30,9 +30,11 @@
         WHERE id = #{id}
     </select>
 
+    <!-- 同款券限购校验：只统计占用资格的订单（待支付/已支付/已退款），已取消(3)不占资格，可重新抢购 -->
     <select id="countByCouponIdAndUserId" resultType="long">
         SELECT COUNT(*) FROM coupon_seckill_order
         WHERE coupon_id = #{couponId} AND user_id = #{userId}
+          AND status IN (1, 2, 4)
     </select>
 
     <select id="countConsumedByCouponId" resultType="long">

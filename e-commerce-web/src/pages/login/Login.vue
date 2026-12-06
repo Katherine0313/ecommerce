@@ -134,8 +134,8 @@ let prefetchStarted = false;
 
 // 固定预填演示账号（开发和生产都回填）
 const accountForm = reactive({
-  username: 'saler',
-  password: 'saler123',
+  username: 'test',
+  password: 'test123',
 });
 
 // 记住密码：有历史记录时优先回填（30 天过期）
@@ -190,6 +190,8 @@ const finishLogin = (res) => {
     console.log(res.data)
     setToken(res.data.data.token);
     connectOrderNotify();
+    // 广播登录成功：顶栏的账号名/头像立即刷新，不用等路由变化
+    window.dispatchEvent(new Event('admin-login-success'));
     message.success('登录成功');
     // router.push 返回 Promise：路由守卫拒绝或懒加载 chunk 失败时会 reject，
     // 不 catch 就什么提示都没有，用户只看到「登录成功」却停在原地。

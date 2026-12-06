@@ -874,6 +874,19 @@ ecommerce
   放 extension 目录（主配置里 `include extension/jiemids.com/*.conf`），宝塔重写主 conf 时不会丢。reload 后 `/`、`/goods/list`、`/login`、`/system/users` 全部 200 返回后台首页 HTML。
 - **同源模式提醒**：PC 商城（`extension/xiaojiecpn.com/mall.conf`）早就有 `location / { try_files ... /index.html; }`，所以商城子路由一直正常 —— 两个站点的配置并不一致。
 
+### 线上事故：商城 /swiper 图片 403（2026-12-04）
+
+- **现象**：`https://www.xiaojiecpn.com/swiper/swiper1.webp` 返回 403，`content-type: text/html`（nginx 错误页经 EdgeOne 回源透传，`eo-cache-status: MISS`）。
+- **根因**：手工用 root 上传的静态文件落成 `root:root 600`，nginx worker 跑 `www` 用户 → `open() failed (13: Permission denied)`（`/www/wwwlogs/xiaojiecpn.com.error.log` 有记录）。同一批 `/region/*.json` 也是 600，一并失效。
+- **修复**：`chown -R www:www` + 文件 644 / 目录 755 归一化整个站点目录，源站与 EdgeOne 均恢复 200。
+- **规矩**：手工上传到 `/www/wwwroot/**` 的文件一律 `chown www:www` + `chmod 644`（目录 755）；`release-web.sh` 的正常发布流程已自带 `chown -R www:www`，不受影响。
+- **同类问题一次性清完（2026-12-04）**：`www.jiemids.com/region/*.json`（30 个）、`erp.jiemids.com/image/{login,admin_login}/*.webp` 也是 `root:root 600`，已一并修好，公网验证均 200。
+- **扫描命令**（PowerShell 里远程执行时注意：`-printf` 的格式串不要带空格，否则会被拆成多个参数导致误判为 0 条）：
+  ```bash
+  find /www/wwwroot -type f ! -user www -printf %u:%g:%m:%p\n
+  ```
+  排除两类正常项：`.user.ini` 是宝塔设为不可变的 root 文件（不能动）；`jiemids.com/image/**` 是 `/image/` 反代到 8080 的历史副本，nginx 不直接读，权限不影响访问。
+
 ### 线上巡检
 
 - `deploy/healthcheck.sh`：检查商城首页 / 商城接口 / 商城静态资源 / 后台 / 小程序两个接口。

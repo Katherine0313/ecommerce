@@ -22,8 +22,9 @@
         </a-form-item>
       </a-form>
       <div class="head-actions">
+        <a-button type="link" size="small" @click="openPageGuide">操作指引</a-button>
         <a-button v-permission="'business:coupon:refund'" @click="refundVisible = true">退款审核</a-button>
-        <a-button v-permission="'business:coupon:add'" type="primary" @click="openCreate">新建优惠券</a-button>
+        <a-button v-permission="'business:coupon:add'" type="primary" data-guide="cp-new" @click="openCreate">新建优惠券</a-button>
       </div>
     </div>
 
@@ -136,7 +137,7 @@
 </template>
 
 <script setup>
-import { onActivated, onMounted, ref } from 'vue'
+import { onActivated, onBeforeUnmount, onMounted, ref } from 'vue'
 import { SearchOutlined } from '@ant-design/icons-vue'
 import { message, Modal } from 'ant-design-vue'
 import {
@@ -150,6 +151,7 @@ import {
 import { getCategoryTree, getGoodsList } from '@/api/products.js'
 import { getMemberLevels } from '@/api/member.js'
 import { maskPhone } from '@/utils/mask.js'
+import { autoStartGuide, startGuide } from '@/utils/pageGuide'
 import CouponSeckillRefundList from './CouponSeckillRefundList.vue'
 import CouponFormModal from './CouponFormModal.vue'
 
@@ -376,9 +378,19 @@ function memberLevelText(levelId) {
   return level ? level.name : `等级 ${levelId}`
 }
 
+// 页面内「操作指引」按钮：手动启动分步引导
+const openPageGuide = () => startGuide('Coupon')
+// 引导到新建步骤时，PageGuide 派发事件要求打开新建优惠券弹窗
+const openFormForGuide = () => openCreate()
 onMounted(() => {
   loadOptions()
   loadData()
+  window.addEventListener('page-guide:coupon-open-form', openFormForGuide)
+  // 首次进入自动弹一次操作指引（看过或勾过「不再提示」后不再自动弹）
+  setTimeout(() => autoStartGuide('Coupon'), 500)
+})
+onBeforeUnmount(() => {
+  window.removeEventListener('page-guide:coupon-open-form', openFormForGuide)
 })
 onActivated(() => {
   loadData()

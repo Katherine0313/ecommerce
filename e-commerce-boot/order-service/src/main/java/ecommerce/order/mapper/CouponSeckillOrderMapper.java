@@ -31,6 +31,7 @@ public interface CouponSeckillOrderMapper {
     // 我的秒杀订单总数（status 为 null 时统计全部）
     long countByUserId(@Param("userId") Long userId, @Param("status") Integer status);
 
+    // 同款券限购校验：只统计待支付/已支付/已退款，已取消不占限购资格（可重新抢购）
     long countByCouponIdAndUserId(@Param("couponId") Long couponId, @Param("userId") Long userId);
 
     // 已占用库存的订单数（待支付 / 已支付 / 已退款；退款按现状不回补库存）

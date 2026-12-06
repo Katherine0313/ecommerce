@@ -19,7 +19,6 @@ product-service/target/product-service-0.0.1-SNAPSHOT.jar  -> /www/java/ecommerc
 order-service/target/order-service-0.0.1-SNAPSHOT.jar      -> /www/java/ecommerce-boot/order-service/order-service.jar
 aftersale-service/target/aftersale-service-*.jar           -> /www/java/ecommerce-boot/aftersale-service/aftersale-service.jar
 user-service/target/user-service-0.0.1-SNAPSHOT.jar        -> /www/java/ecommerce-boot/user-service/user-service.jar
-file-service/target/file-service-0.0.1-SNAPSHOT.jar        -> /www/java/ecommerce-boot/file-service/file-service.jar
 gateway/target/gateway-0.0.1-SNAPSHOT.jar                  -> /www/java/ecommerce-boot/gateway/gateway.jar
 ```
 
@@ -51,7 +50,6 @@ deploy/README.md          -> /www/java/ecommerce-boot/README.md（可选）
 ├── order-service/
 ├── aftersale-service/
 ├── user-service/
-├── file-service/
 ├── ai-service/             # Python 导购机器人（源码来自 ecommerce-python）
 └── gateway/
 ```
@@ -63,7 +61,7 @@ cd /www/java/ecommerce-boot
 mkdir -p upload
 cp .env.example .env
 # 编辑 .env 填真实值
-for d in auth-service product-service order-service aftersale-service user-service file-service gateway; do
+for d in auth-service product-service order-service aftersale-service user-service gateway; do
   cp Dockerfile "$d/Dockerfile"
 done
 ```
@@ -178,7 +176,6 @@ Nacos 控制台里应该能看到 8 个服务实例（Python `ai-service` 不注
 ## 9. 说明
 
 - 首页「猜你喜欢」直接随机取上架商品（与 `GET /api/products/random` 同一口径），不依赖 Python 服务；Python `ai-service` 只服务 AI 客服对话。
-- `file-service` 目前是空骨架，不影响主链路；不想跑可以把它从 `docker-compose.yml` 和 `gateway` 的 `depends_on` 里删掉。
 - 后台管理端过几天部署，后端 `auth-service` 已经在这里一起起来了。
 
 ## 10. 必查清单
@@ -208,7 +205,7 @@ Nacos 控制台里应该能看到 8 个服务实例（Python `ai-service` 不注
 ### 首次配置
 
 1. 腾讯云控制台 → 容器镜像服务 TCR → 个人版，创建命名空间（如 `jiemi-ecommerce`），为 7 个 Java 服务和 1 个 Python 服务各建一个仓库（共 8 个）：
-   `auth-service`、`product-service`、`order-service`、`aftersale-service`、`user-service`、`file-service`、`gateway`、`ai-service`。
+   `auth-service`、`product-service`、`order-service`、`aftersale-service`、`user-service`、`system-service`、`gateway`、`ai-service`。
 2. TCR 控制台 → 访问凭证。个人版通常只有一个读写凭证；如果能单独创建只读凭证，服务器用只读的。
 3. 本地登录并首次发布（`docker login` 交互输入密码，不要写进脚本）：
 

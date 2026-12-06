@@ -53,7 +53,7 @@ public class JdbcOperationLogRecorder implements OperationLogRecorder {
     /** 真正落库，异常一律吞掉 */
     private void doSave(OperationLogEntry entry) {
         try {
-            // 有些服务（如 file-service）没接 JDBC，没有 JdbcTemplate 就跳过，不能让它们启动失败
+            // 服务没接 JDBC（没有 JdbcTemplate）时跳过，不能让它们启动失败
             JdbcTemplate jdbcTemplate = jdbcTemplateProvider.getIfAvailable();
             if (jdbcTemplate == null) {
                 return;

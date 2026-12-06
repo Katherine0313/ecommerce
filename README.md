@@ -2,6 +2,10 @@
 
 一套单店 B2C 电商系统，由 **Java 微服务、Python AI 服务、后台管理、PC 商城和微信小程序**组成，覆盖商品、交易、秒杀、库存、售后、财务、权限、操作审计及系统监控等完整业务链路。
 
+## 项目地址
+
+GitHub：<https://github.com/Katherine0313/ecommerce.git>
+
 ## 项目组成
 
 <table>
@@ -17,7 +21,7 @@
 
 <table>
 <tr><th align="left" width="130">模块</th><th align="left">技术</th></tr>
-<tr><td>Java 后端</td><td>Java 17、Spring、Spring Boot、Spring MVC、Spring Cloud、Spring Cloud Gateway、OpenFeign、MyBatis / MyBatis-Plus、MySQL、Redis、Nacos、JWT、WebSocket、Docker、Nginx</td></tr>
+<tr><td>Java 后端</td><td>Java 17、Spring、Spring Boot、Spring MVC、Spring Cloud、Spring Cloud Gateway、OpenFeign、MyBatis / MyBatis-Plus、MySQL、Redis、RabbitMQ、Nacos、JWT、WebSocket、Docker、Nginx</td></tr>
 <tr><td>Python 后端</td><td>FastAPI、LangChain、LangGraph</td></tr>
 <tr><td>后台管理</td><td>Vue 3、Ant Design Vue</td></tr>
 <tr><td>PC 商城</td><td>Vue 3、Element Plus</td></tr>
@@ -30,8 +34,8 @@
 <tr><th align="left" width="110">功能域</th><th align="left">已实现能力</th></tr>
 <tr><td>商品与内容</td><td>商品、分类、规格模板、标签、评价、Banner、文章、图片及视频上传</td></tr>
 <tr><td>用户与会员</td><td>微信 openid 静默登录、PC 账号密码 / 模拟手机验证码登录、用户资料、收货地址、会员等级、成长值、收藏与意见反馈</td></tr>
-<tr><td>订单与配送</td><td>购物车、订单、模拟支付、包裹发货 / 补发、快递公司、物流轨迹及订单 WebSocket 推送</td></tr>
-<tr><td>秒杀与营销</td><td>优惠券秒杀、领券中心、优惠券发放、促销活动及效果统计；秒杀支持一人一单、唯一索引兜底、乐观锁防超卖、冲突重试、15 分钟超时关单与库存回补、退款申请及后台审核</td></tr>
+<tr><td>订单与配送</td><td>购物车、订单、模拟支付、30 分钟超时自动关单（RabbitMQ 延迟队列，定时轮询兜底）、包裹发货 / 补发、快递公司、物流轨迹及订单 WebSocket 跨实例推送</td></tr>
+<tr><td>秒杀与营销</td><td>优惠券秒杀、领券中心、优惠券发放、促销活动及效果统计；秒杀支持 RabbitMQ 异步下单（死信兜底与消费幂等）、一人一单、唯一索引兜底、乐观锁防超卖、冲突重试、15 分钟超时关单与库存回补、退款申请及后台审核</td></tr>
 <tr><td>库存管理</td><td>SKU 库存、预警阈值、库存看板、入库 / 出库 / 调整单及出入库审计流水</td></tr>
 <tr><td>售后服务</td><td>仅退款、退货退款、换货补发、售后进度查询及后台审核</td></tr>
 <tr><td>财务与报表</td><td>收款账户、收款单审核与导出、营业额卡片、折线报表及销售统计</td></tr>
@@ -42,8 +46,6 @@
 <tr><td>AI 协同</td><td>商品、库存、订单及售后内部查询接口，通过 <code>X-Internal-Token</code> 供 Python AI 工具安全调用</td></tr>
 </table>
 
-> 当前订单与秒杀支付、PC 手机验证码为模拟实现；`file-service` 仍为骨架，商品相关上传能力由 `product-service` 提供。
-
 ## Java 微服务拆分
 
 <table>
@@ -52,7 +54,7 @@
 <tr><td><code>auth-service</code></td><td>后台登录、图形验证码、失败锁定及 RBAC 权限签发</td></tr>
 <tr><td><code>user-service</code></td><td>小程序 / PC 登录、用户资料、会员与意见反馈</td></tr>
 <tr><td><code>product-service</code></td><td>商品、分类、规格、标签、Banner、文章、促销、收藏、库存及文件上传</td></tr>
-<tr><td><code>order-service</code></td><td>购物车、地址、订单、模拟支付、配送、优惠券、秒杀、评价、财务及报表</td></tr>
+<tr><td><code>order-service</code></td><td>购物车、地址、订单、模拟支付、配送、优惠券、秒杀、评价、财务及报表，RabbitMQ 消息生产与消费</td></tr>
 <tr><td><code>aftersale-service</code></td><td>仅退款、退货退款、换货补发及售后审核</td></tr>
 <tr><td><code>system-service</code></td><td>系统管理、操作与登录日志、系统监控、接口及数据库管理</td></tr>
 <tr><td><code>file-service</code></td><td>独立文件服务骨架</td></tr>
@@ -72,19 +74,19 @@ ecommerce-workspace/
 
 ## 系统截图
 
-### 电商后台管理系统
+### 电商后台管理系统 https://www.jiemids.com
 
 | 工作台 | 商品管理 |
 |:---:|:---:|
 | <img src="images/admin-dashboard.png" alt="后台管理工作台" width="480"> | <img src="images/admin-product-list.png" alt="后台商品管理" width="480"> |
 
-### PC 商城
+### PC 商城  https://www.xiaojiecpn.com
 
 | 首页 | 商品详情 |
 |:---:|:---:|
 | <img src="images/mall-home.jpg" alt="PC 商城首页" width="480"> | <img src="images/mall-product-detail.jpg" alt="PC 商城商品详情" width="480"> |
 
-### 微信小程序
+### 微信小程序 [杰米多多]
 
 | 首页 | 商品详情 | 提交订单 |
 |:---:|:---:|:---:|
@@ -95,15 +97,6 @@ ecommerce-workspace/
   <br>微信扫码进入小程序
 </p>
 
-## **演示地址**
-
-<table>
-<tr><th align="left" width="110">端</th><th align="left">地址</th></tr>
-<tr><td>微信小程序</td><td>杰米多多（扫描上方小程序码）</td></tr>
-<tr><td>后台管理</td><td><a href="https://www.jiemids.com">https://www.jiemids.com</a></td></tr>
-<tr><td>PC 商城</td><td><a href="https://www.xiaojiecpn.com">https://www.xiaojiecpn.com</a></td></tr>
-</table>
-
 ## 联系方式
 
 - QQ：3100326817
@@ -113,11 +106,11 @@ ecommerce-workspace/
 
 ### 1. 准备基础设施
 
-准备 MySQL、Redis，并启动 Nacos：
+准备 MySQL、Redis、RabbitMQ，并启动 Nacos（本地需要 broker 时可一并启动 compose 里的 rabbitmq）：
 
 ```bash
 cd e-commerce-boot/deploy
-docker compose up -d nacos
+docker compose up -d rabbitmq nacos
 ```
 
 ### 2. 导入演示数据

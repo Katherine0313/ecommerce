@@ -1,5 +1,9 @@
 <template>
-  <a-table :data-source="categoryData" row-key="id" class="category-table">
+  <div class="category-page">
+    <div class="guide-bar">
+      <a-button size="small" type="link" @click="openPageGuide">操作指引</a-button>
+    </div>
+    <a-table :data-source="categoryData" row-key="id" class="category-table">
     <a-table-column title="商品分类" dataIndex="name">
       <template #default="{ record }">
         <div class="category-name-cell">
@@ -51,17 +55,19 @@
       </template>
     </a-table-column>
   </a-table>
+  </div>
   <AddCategory ref="addCategoryRef" @refresh="loadCategoryTree" />
   <RelateGoods ref="relateGoodsRef" @refresh="loadCategoryTree" />
 </template>
 
 <script setup>
 import {getCategoryTree, updateCategoryTree, deleteCategory, moveCategory} from '@/api/products.js'
-import {onActivated, ref} from 'vue'
+import {onActivated, onBeforeUnmount, onMounted, ref} from 'vue'
 import {ArrowUpOutlined} from '@ant-design/icons-vue'
 import AddCategory from '@/pages/goods/category/AddCategory.vue'
 import RelateGoods from '@/pages/goods/category/RelateGoods.vue'
 import {message, Modal} from 'ant-design-vue'
+import {autoStartGuide, startGuide} from '@/utils/pageGuide'
 // 定义商品分类的响应式变量
 const categoryData = ref([])
 // 定义新增下级的实例
@@ -145,6 +151,18 @@ const handleMoveCategory = (record, direction) => {
         movingKey.value = null
       })
 }
+// 页面内「操作指引」按钮：手动启动分步引导
+const openPageGuide = () => startGuide('Categories')
+// 引导到新增分类步骤时，PageGuide 派发事件要求打开新增分类弹窗
+const openAddForGuide = () => addCategoryRef.value?.addCategoryModal()
+onMounted(() => {
+  window.addEventListener('page-guide:categories-open-add', openAddForGuide)
+  // 首次进入自动弹一次操作指引（看过或勾过「不再提示」后不再自动弹）
+  setTimeout(() => autoStartGuide('Categories'), 500)
+})
+onBeforeUnmount(() => {
+  window.removeEventListener('page-guide:categories-open-add', openAddForGuide)
+})
 // 首次进入或切回页面时刷新分类列表
 onActivated(() => {
   loadCategoryTree()
@@ -172,6 +190,7 @@ const handleDeleteCategory = (record) => {
 </script>
 
 <style scoped>
+.guide-bar { text-align: right; margin-bottom: 8px; }
 /* 名称和分类图片同格展示：图片放最左、名称跟在后面，所有行图片 x 位置对齐 */
 .category-name-cell {
   display: flex;

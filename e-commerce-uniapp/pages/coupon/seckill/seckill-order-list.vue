@@ -162,7 +162,7 @@
 				if (this.operating) return
 				uni.showModal({
 					title: '取消订单',
-					content: '取消后订单关闭，库存回补，确定取消吗？',
+					content: '取消后订单关闭，确定取消吗？',
 					success: (res) => {
 						if (!res.confirm) return
 						this.operating = true

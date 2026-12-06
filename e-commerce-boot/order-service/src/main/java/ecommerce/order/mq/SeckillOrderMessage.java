@@ -1,5 +1,7 @@
 package ecommerce.order.mq;
 
+import com.fasterxml.jackson.annotation.JsonFormat;
+
 import java.time.LocalDateTime;
 
 /**
@@ -17,5 +19,7 @@ public record SeckillOrderMessage(String eventId,
                                   String requestId,
                                   Long couponId,
                                   Long userId,
-                                  LocalDateTime occurredAt) {
+                                  // 全局序列化器输出 yyyy-MM-dd HH:mm:ss，反序列化必须显式指定同一格式，
+                                  // 否则 Jackson 默认只认 ISO 的 T 分隔格式，消费端解析失败会一直排队
+                                  @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss") LocalDateTime occurredAt) {
 }

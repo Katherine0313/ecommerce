@@ -49,7 +49,7 @@
         </a-form-item>
         <a-form-item>
           <a-range-picker v-model:value="dateRange" :show-time="{ format: 'HH:mm:ss' }" style="padding: 5px"
-                          :placeholder="['收款开始时间', '收款结束时间']" />
+                          :placeholder="['开始时间', '结束时间']" />
         </a-form-item>
         <a-form-item>
           <a-button type="primary" @click="handleSearch">

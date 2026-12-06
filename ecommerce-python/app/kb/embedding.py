@@ -7,6 +7,7 @@
 
 import asyncio
 import logging
+import math
 
 import httpx
 
@@ -24,11 +25,28 @@ _lock = asyncio.Lock()
 _warmed = False
 
 
-def _cosine(a: list[float], b: list[float]) -> float:
-    dot = sum(x * y for x, y in zip(a, b))
-    norm_a = sum(x * x for x in a) ** 0.5
-    norm_b = sum(y * y for y in b) ** 0.5
-    return dot / (norm_a * norm_b) if norm_a and norm_b else 0.0
+def _dot(a: list[float], b: list[float]) -> float:
+    """点积：对应位置相乘后求和。"""
+    if len(a) != len(b):
+        raise ValueError("两个向量维度必须相同")
+    return sum(x * y for x, y in zip(a, b))
+
+
+def _norm(vec: list[float]) -> float:
+    """模长：各元素平方和开根号。"""
+    return math.sqrt(sum(v * v for v in vec))
+
+
+def _cosine(a: list[float], b: list[float], norm_a: float | None = None) -> float:
+    """余弦相似度：点积除以两个模长之积；零向量按 0 分处理。
+
+    norm_a 传入已算好的 a 的模长，批量比较同一个 a 时省掉重复开方。
+    """
+    norm_a = _norm(a) if norm_a is None else norm_a
+    norm_b = _norm(b)
+    if not norm_a or not norm_b:
+        return 0.0
+    return _dot(a, b) / (norm_a * norm_b)
 
 
 async def _embed(texts: list[str]) -> list[list[float]]:
@@ -92,11 +110,18 @@ async def semantic_match(entries: list[KbEntry], user_message: str) -> MatchResu
 
     best_entry: KbEntry | None = None
     best_score = 0.0
+    # 查询向量的模长在整轮比较中固定，提到循环外算一次
+    query_norm = _norm(vector)
     for entry in entries:
         cached = _index.get(entry.id)
         if not cached:
             continue
-        score = _cosine(vector, cached[1])
+        entry_vector = cached[1]
+        # 维度不一致说明向量来源异常，跳过这条而不是让整个问答失败
+        if len(entry_vector) != len(vector):
+            logger.warning("知识库向量维度不一致，已跳过该条：entry_id=%s", entry.id)
+            continue
+        score = _cosine(vector, entry_vector, norm_a=query_norm)
         if score > best_score:
             best_entry, best_score = entry, score
     if not best_entry or best_score < settings.kb_semantic_threshold:

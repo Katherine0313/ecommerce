@@ -32,19 +32,25 @@
   );
 
   // 营业额图：以 2000 为基数，按数据量级选 2000 的整数倍，刻度控制在 8 档左右
-  function yAxisInterval() {
+  // 必须同时给出 min/max：只给 interval 的话，ECharts 会把上界改回数据实际最大值
+  // （见 node_modules/echarts/lib/scale/Interval.js 的 setInterval），
+  // 再在末尾补一个真实 max 刻度，导致最后一档间距突然变小。
+  function yAxisScale() {
     const step = props.yAxisInterval;
-    if (!step) return undefined;
+    if (!step) return {};
     const values = (props.list || [])
       .map((d) => Number(Array.isArray(d) ? d[1] : d))
       .filter((v) => Number.isFinite(v));
     const max = values.length ? Math.max(...values) : 0;
-    if (max <= 0) return step;
-    return Math.max(step, Math.ceil(max / step / 8) * step);
+    const interval = max <= 0 ? step : Math.max(step, Math.ceil(max / step / 8) * step);
+    // 上界取 interval 的整数倍，保证所有刻度等距
+    const axisMax = max <= 0 ? interval : Math.ceil(max / interval) * interval;
+    return { interval, min: 0, max: axisMax };
   }
 
   // 提成函数供 init 和 watch 复用同一份配置
   function buildOption() {
+    const yScale = yAxisScale();
     return {
       color: props.color ?? ['#ff0000'],
       backgroundColor: {
@@ -97,7 +103,7 @@
           name: '销售额',
           nameTextStyle: { color: 'rgba(0, 0, 0, 0)' },
           type: 'value',
-          interval: yAxisInterval(),
+          ...yScale,
           axisTick: { show: false },
           axisLine: { show: false },
           axisLabel: {

@@ -27,20 +27,15 @@
 | `order-service` | 订单、支付（模拟）、配送包裹、优惠券、售后入口 |
 | `aftersale-service` | 售后单：仅退款 / 退货退款 / 换货补发 |
 | `system-service` | 后台系统管理、系统监控、数据库管理、操作审计 |
-| `file-service` | 文件上传下载（骨架） |
 | `common` | 下沉框架层：JWT 拦截器、内部接口鉴权、操作日志、异常处理 |
 
 ## 仓库清单
 
 | 仓库 | 内容 |
 |---|---|
-| **[e-commerce-boot](https://github.com/Katherine0313/e-commerce-boot.git)** | **Java 后端微服务（本仓库，核心）** |
-| [e-commerce](https://github.com/Katherine0313/e-commerce.git) | 后台管理系统（Vue 3 + Ant Design Vue） |
-| [ecommerce-mall](https://github.com/Katherine0313/ecommerce-mall.git) | PC 商城前端（Vue 3 + Vite） |
-| [e-commerce-uniapp](https://github.com/Katherine0313/e-commerce-uniapp.git) | 微信小程序（uni-app） |
-| [ecommerce-python](https://github.com/Katherine0313/ecommerce-python.git) | AI 客服服务（Python FastAPI + LangGraph + 知识库检索） |
+| **[e-commerce](https://github.com/Katherine0313/ecommerce.git)** | **全栈电商系统（本仓库）：Java 微服务、后台管理、PC 商城、微信小程序、AI 客服服务** |
 
-本仓库是整套系统的核心：另外 4 个仓库（后台、商城、小程序、AI 客服）都通过 REST 调它。
+Java 后端是整套系统的核心：后台、商城、小程序、AI 客服都通过 REST 调它。
 
 ## 目录结构
 
@@ -54,7 +49,6 @@ e-commerce-boot/
 ├── order-service/         订单与配送
 ├── aftersale-service/     售后
 ├── system-service/        系统管理与监控
-├── file-service/          文件服务
 ├── deploy/                生产部署（compose / 发布脚本 / Nginx / 备份脚本）
 ├── docs/
 │   ├── sql/               数据库变更脚本（见 docs/sql/README.md）

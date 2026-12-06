@@ -1,15 +1,18 @@
 <script setup>
   import { computed } from 'vue';
-  import { useRouter } from 'vue-router';
+  import { useRoute, useRouter } from 'vue-router';
+  import { message } from 'ant-design-vue';
   import { StepinHeaderAction } from 'stepin';
   import DayNightSwitch from '@/components/switch/DayNightSwitch.vue';
-  import { BellOutlined, GithubOutlined } from '@ant-design/icons-vue';
+  import { BellOutlined, GithubOutlined, QuestionCircleOutlined } from '@ant-design/icons-vue';
   import { unreadOrderCount, clearUnreadOrders } from '@/utils/orderNotify';
+  import { startGuide } from '@/utils/pageGuide';
   import Fullscreen from '../fullscreen/Fullscreen.vue';
 
   defineEmits(['showSetting']);
 
   const router = useRouter();
+  const route = useRoute();
   // 顶栏铃铛未读角标：来自来单提醒 WebSocket 计数
   const unread = computed(() => unreadOrderCount.value);
 
@@ -17,6 +20,13 @@
   const goOrders = () => {
     clearUnreadOrders();
     router.push('/orders/order-list');
+  };
+
+  // 顶栏「？」入口：启动当前页面的操作指引；没配置的页面给出提示
+  const openGuide = () => {
+    if (!startGuide(route.name)) {
+      message.info('该页面暂无操作指引');
+    }
   };
 </script>
 <template>
@@ -33,6 +43,12 @@
     >
       <GithubOutlined />
     </a>
+  </StepinHeaderAction>
+  <!-- 操作指引：启动当前页面的分步引导 -->
+  <StepinHeaderAction class="header-action-guide">
+    <div class="action-item guide" title="操作指引" @click="openGuide">
+      <QuestionCircleOutlined />
+    </div>
   </StepinHeaderAction>
   <StepinHeaderAction class="header-action-setting">
     <div class="action-item setting" @click="$emit('showSetting')">

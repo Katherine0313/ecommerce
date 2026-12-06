@@ -1,8 +1,9 @@
 <template>
   <a-modal :visible="visible" :title="coupon ? '编辑优惠券' : '新建优惠券'" :width="820"
-           :confirm-loading="saving" @cancel="closeModal" @ok="handleSubmit">
+           :confirm-loading="saving" @cancel="closeModal" @ok="handleSubmit"
+           wrap-class-name="guide-coupon-form">
     <a-form :model="form" :label-col="{ span: 4 }">
-      <a-form-item label="券名称" required>
+      <a-form-item label="券名称" required data-guide="cp-name">
         <a-input v-model:value="form.name" :maxlength="60" placeholder="如「新人立减 10 元」" />
       </a-form-item>
       <a-form-item label="发放方式" required>
@@ -12,7 +13,7 @@
         </a-radio-group>
         <span class="unit">创建后不可更改</span>
       </a-form-item>
-      <a-form-item label="券类型" required>
+      <a-form-item label="券类型" required data-guide="cp-type">
         <a-radio-group v-model:value="form.type" :disabled="form.issueType === 'SECKILL'">
           <a-radio v-if="form.issueType === 'SECKILL'" value="FIXED">代金券</a-radio>
           <template v-else>
@@ -40,7 +41,7 @@
         <a-input-number v-model:value="form.thresholdAmount" :min="0" :precision="2" style="width: 160px" />
         <span class="unit">元，0 = 无门槛</span>
       </a-form-item>
-      <a-form-item label="适用商品" required>
+      <a-form-item label="适用商品" required data-guide="cp-scope">
         <a-radio-group v-model:value="form.scopeType">
           <a-radio value="ALL">全场</a-radio>
           <a-radio value="CATEGORY">指定分类</a-radio>
@@ -62,7 +63,7 @@
         </a-form-item>
         <a-form-item label="活动时间" required>
           <a-range-picker v-model:value="form.seckillRange" show-time style="width: 100%"
-                          value-format="YYYY-MM-DD HH:mm:ss" />
+                          value-format="YYYY-MM-DD HH:mm:ss" :placeholder="['开始时间', '结束时间']" />
         </a-form-item>
       </template>
       <a-form-item v-if="form.issueType === 'RECEIVE'" label="目标人群">
@@ -72,16 +73,16 @@
         <a-select v-model:value="form.minMemberLevel" style="width: 220px" :options="memberLevelOptions" />
         <span class="unit">达到该等级才可领取/使用</span>
       </a-form-item>
-      <a-form-item label="发行总量" required>
+      <a-form-item label="发行总量" required data-guide="cp-total">
         <a-input-number v-model:value="form.totalQuantity" :min="1" :precision="0" style="width: 160px"
                         :disabled="form.issueType === 'SECKILL' && !!coupon" />
         <span class="unit">张（每人限领 1 张）{{ form.issueType === 'SECKILL' && coupon ? '，活动创建后库存不可改' : '' }}</span>
       </a-form-item>
       <a-form-item v-if="form.issueType === 'RECEIVE'" label="领取时间" required>
         <a-range-picker v-model:value="form.receiveRange" show-time style="width: 100%"
-                        value-format="YYYY-MM-DD HH:mm:ss" />
+                        value-format="YYYY-MM-DD HH:mm:ss" :placeholder="['开始时间', '结束时间']" />
       </a-form-item>
-      <a-form-item v-if="form.issueType === 'RECEIVE'" label="有效期" required>
+      <a-form-item v-if="form.issueType === 'RECEIVE'" label="有效期" required data-guide="cp-valid">
         <a-radio-group v-model:value="form.validType">
           <a-radio value="FIXED">固定时段</a-radio>
           <a-radio value="RECEIVE_DAYS">领取后 N 天</a-radio>
@@ -89,7 +90,7 @@
       </a-form-item>
       <a-form-item v-if="form.issueType === 'SECKILL' || form.validType === 'FIXED'" label="有效时段" required>
         <a-range-picker v-model:value="form.validRange" show-time style="width: 100%"
-                        value-format="YYYY-MM-DD HH:mm:ss" />
+                        value-format="YYYY-MM-DD HH:mm:ss" :placeholder="['开始时间', '结束时间']" />
         <span v-if="form.issueType === 'SECKILL'" class="unit">秒杀券固定时段，且结束须晚于活动结束</span>
       </a-form-item>
       <a-form-item v-if="form.issueType === 'RECEIVE' && form.validType === 'RECEIVE_DAYS'" label="有效天数" required>

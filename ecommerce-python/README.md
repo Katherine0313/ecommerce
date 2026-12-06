@@ -2,17 +2,13 @@
 
 商城的 AI 服务：**FastAPI + LangChain + 知识库检索 + 大模型**。同时服务两条链路 —— C 端用户的智能客服，以及后台管理员的运营助手。
 
-后端主仓库是 [`e-commerce-boot`](https://github.com/Katherine0313/e-commerce-boot.git)（Java 微服务），本仓库通过 REST 调它取业务数据。
+后端位于同一仓库的 [`e-commerce-boot`](https://github.com/Katherine0313/ecommerce.git) 目录（Java 微服务），本服务通过 REST 调它取业务数据。
 
 ## 仓库清单
 
 | 仓库 | 内容 |
 |---|---|
-| **[ecommerce-python](https://github.com/Katherine0313/ecommerce-python.git)** | **AI 客服服务（Python FastAPI + LangGraph + 知识库检索），本仓库** |
-| [e-commerce-boot](https://github.com/Katherine0313/e-commerce-boot.git) | Java 后端微服务（核心） |
-| [e-commerce](https://github.com/Katherine0313/e-commerce.git) | 后台管理系统（Vue 3 + Ant Design Vue） |
-| [ecommerce-mall](https://github.com/Katherine0313/ecommerce-mall.git) | PC 商城前端（Vue 3 + Vite） |
-| [e-commerce-uniapp](https://github.com/Katherine0313/e-commerce-uniapp.git) | 微信小程序（uni-app） |
+| **[e-commerce](https://github.com/Katherine0313/ecommerce.git)** | **全栈电商系统（本仓库），本目录为 AI 客服服务（Python FastAPI + LangGraph + 知识库检索）** |
 
 ## 架构
 

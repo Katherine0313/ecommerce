@@ -17,7 +17,10 @@
           </a-button>
         </a-form-item>
       </a-form>
-      <a-button v-permission="'business:promotion:add'" type="primary" @click="openCreate">新建活动</a-button>
+      <div class="head-actions">
+        <a-button type="link" size="small" @click="openPageGuide">操作指引</a-button>
+        <a-button v-permission="'business:promotion:add'" type="primary" data-guide="pm-new" @click="openCreate">新建活动</a-button>
+      </div>
     </div>
 
     <a-table :dataSource="list" :columns="columns" :pagination="pagination" row-key="id"
@@ -52,9 +55,10 @@
 </template>
 
 <script setup>
-import { onActivated, onMounted, ref } from 'vue'
+import { onActivated, onBeforeUnmount, onMounted, ref } from 'vue'
 import { SearchOutlined } from '@ant-design/icons-vue'
 import { getPromotionList } from '@/api/promotion.js'
+import { autoStartGuide, startGuide } from '@/utils/pageGuide'
 import PromotionDetailModal from '@/pages/business/promotion/PromotionDetailModal.vue'
 import PromotionEditModal from '@/pages/business/promotion/PromotionEditModal.vue'
 
@@ -139,8 +143,18 @@ function statusColor(status) {
   return { PENDING: 'blue', ACTIVE: 'green', ENDED: 'default', CANCELLED: 'red' }[status] || 'default'
 }
 
+// 页面内「操作指引」按钮：手动启动分步引导
+const openPageGuide = () => startGuide('Promotion')
+// 引导到新建步骤时，PageGuide 派发事件要求打开新建活动弹窗
+const openEditForGuide = () => openCreate()
 onMounted(() => {
   loadData()
+  window.addEventListener('page-guide:promotion-open-edit', openEditForGuide)
+  // 首次进入自动弹一次操作指引（看过或勾过「不再提示」后不再自动弹）
+  setTimeout(() => autoStartGuide('Promotion'), 500)
+})
+onBeforeUnmount(() => {
+  window.removeEventListener('page-guide:promotion-open-edit', openEditForGuide)
 })
 onActivated(() => {
   loadData()
@@ -153,6 +167,12 @@ onActivated(() => {
   align-items: flex-start;
   justify-content: space-between;
   margin: 20px 0;
+}
+
+.head-actions {
+  display: flex;
+  gap: 12px;
+  align-items: center;
 }
 
 /* 操作列：详情 / 编辑 两个按钮，等宽对齐 */

@@ -13,7 +13,7 @@
     <a-form-item label="申请时间" style="font-size:16px;margin:0 40px;">
       <a-range-picker v-model:value="dateRange" :show-time="{ format: 'HH:mm' }" style="padding:5px;"
                       class="range-center" @change="onDateRangeChange"
-                      :placeholder="['开始日期','结束日期']" />
+                      :placeholder="['开始时间', '结束时间']" />
     </a-form-item>
     <a-form-item>
       <a-button style="font-size:15px; height:32px; width:100px;"

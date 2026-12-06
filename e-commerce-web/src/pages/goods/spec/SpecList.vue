@@ -1,13 +1,16 @@
 <template>
   <div>
     <a-card title="销售规格库">
+      <template #extra>
+        <a-button size="small" type="link" @click="openPageGuide">操作指引</a-button>
+      </template>
       <div class="head">
-        <a-input v-model:value="newGroupName" placeholder="新增规格名，如 颜色" style="width:240px" allow-clear />
-        <a-button v-permission="'product:product:add'" type="primary" @click="createGroup">新增规格名</a-button>
+        <a-input v-model:value="newGroupName" placeholder="新增规格名，如 颜色" style="width:240px" allow-clear data-guide="sp-new-name" />
+        <a-button v-permission="'product:product:add'" type="primary" data-guide="sp-add-group" @click="createGroup">新增规格名</a-button>
         <span class="tip">规格库只提供候选值；商品实际卖哪些规格值，在商品编辑页单独维护。</span>
       </div>
 
-      <a-table :data-source="groups" row-key="id" :pagination="false" size="middle">
+      <a-table :data-source="groups" row-key="id" :pagination="false" size="middle" data-guide="sp-table">
         <a-table-column title="规格名" width="220">
           <template #default="{ record }">
             <a-input v-if="editingId === record.id" v-model:value="editingName" size="small" @pressEnter="saveName(record)" />
@@ -58,6 +61,7 @@
 <script setup>
 import {onMounted, ref} from 'vue'
 import {message, Modal} from 'ant-design-vue'
+import {autoStartGuide, startGuide} from '@/utils/pageGuide'
 import {
   getSpecLibrary,
   addSpecGroup,
@@ -169,7 +173,14 @@ const removeValue = (record, item) => {
       .catch(err => message.error(err?.response?.data?.message || '删除失败'))
 }
 
-onMounted(load)
+// 页面内「操作指引」按钮：手动启动分步引导
+const openPageGuide = () => startGuide('Specs')
+
+onMounted(() => {
+  load()
+  // 首次进入自动弹一次操作指引（看过或勾过「不再提示」后不再自动弹）
+  setTimeout(() => autoStartGuide('Specs'), 600)
+})
 </script>
 
 <style scoped>

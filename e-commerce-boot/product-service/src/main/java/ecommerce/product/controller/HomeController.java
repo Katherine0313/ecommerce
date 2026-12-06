@@ -17,7 +17,6 @@ import org.springframework.web.bind.annotation.RestController;
  */
 @Tag(name = "首页", description = "小程序首页聚合数据")
 @RestController
-@RequestMapping("/api")
 public class HomeController {
 
     private final ProductService productService;
@@ -27,7 +26,7 @@ public class HomeController {
     }
 
     @Operation(summary = "首页聚合数据（分类 + 猜你喜欢）")
-    @GetMapping("/home")
+    @GetMapping("/api/home")
     public Result<HomeVO> home(@RequestParam(defaultValue = "10") Integer limit) {
         return Result.success(HomeVO.builder()
                 .categories(productService.listCategories())

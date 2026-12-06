@@ -15,7 +15,7 @@ import java.util.concurrent.ThreadPoolExecutor;
  * 慢 SQL 采集装配。
  * <p>
  * 只在满足两个条件时生效：
- * 1) classpath 里有 MyBatis（file-service 没有，网关不引 common，都不会加载）；
+ * 1) classpath 里有 MyBatis（网关不引 common，不会加载）；
  * 2) monitor.sql.enabled 不为 false。
  * <p>
  * 装配方式依赖 mybatis-spring-boot-starter 的自动配置：它会把容器里所有 Interceptor Bean

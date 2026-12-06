@@ -10,8 +10,8 @@ import java.util.concurrent.ConcurrentHashMap;
 /**
  * 后台管理端 WebSocket 会话注册表（单店模式，所有在线后台连接共享一个集合）。
  * <p>
- * 单实例内存版。将来真·多实例部署时，这里要换成 Redis pub/sub 广播（每实例只推本地连接），
- * 见 task_plan 阶段 11。
+ * 只管理本实例内存里的连接。多实例部署时由 {@code WsBroadcastPublisher} 把消息投到
+ * fanout 交换机，每个实例的匿名队列各收一份后调 {@link #broadcastLocal(String)} 推本机连接。
  */
 @Component
 public class WebSocketSessionRegistry {
@@ -28,8 +28,8 @@ public class WebSocketSessionRegistry {
         sessions.remove(session);
     }
 
-    // 推送给所有在线后台连接
-    public void broadcast(String message) {
+    // 推送给当前实例的所有在线后台连接（跨实例广播见 WsBroadcastPublisher）
+    public void broadcastLocal(String message) {
         for (WebSocketSession session : sessions) {
             if (!session.isOpen()) {
                 // 连接已关闭但未触发 afterConnectionClosed（半开连接），顺手清掉

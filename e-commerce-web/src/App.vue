@@ -31,6 +31,8 @@
     @click="closeDrawer"
   ></div>
   <login-modal :unless="['/login']" />
+  <!-- 全局页面操作指引（漫游引导），内部 Teleport 到 body，全屏不被布局 overflow 裁掉 -->
+  <PageGuide />
 </template>
 
 <script setup>
@@ -40,6 +42,8 @@ import defaultAvatar from '@/assets/avatar/zongjie.webp';
 import {HeaderActions, PageFooter} from '@/components/layout';
 import Setting from './components/setting';
 import {LoginModal} from '@/pages/login';
+import PageGuide from '@/components/page-guide/PageGuide.vue';
+import { autoStartGuide, closeGuide, hasGuide } from '@/utils/pageGuide';
 import {configTheme, themeList} from '@/theme';
 import {getToken, removeToken} from '@/utils/token';
 import {logout} from '@/api/auth.js';
@@ -53,21 +57,17 @@ import {StepinView} from "stepin";
 const AVATAR_KEY = 'admin_profile_avatar';
 
 /**
- * 解析头像 URL，三级回退：
- * 1. sessionStorage（Profile.vue 保存后写，刷新页面后仍生效）
- * 2. 登录时 JWT payload 里的 adminAvatar（需要新登录的 token 才有）
- * 3. 默认静态头像
+ * 读取个人中心保存的头像 URL（刷新页面后仍生效）
  */
-function resolveAvatar() {
+function readSessionAvatar() {
   try {
-    const session = sessionStorage.getItem(AVATAR_KEY);
-    if (session) return session;
-  } catch { /* 忽略 */ }
-  return getCurrentUser()?.adminAvatar || defaultAvatar;
+    return sessionStorage.getItem(AVATAR_KEY) || '';
+  } catch { /* 隐私模式下 sessionStorage 可能不可用 */ }
+  return '';
 }
 
-// 头像 ref：初始从 sessionStorage/JWT/默认 取；事件监听更新它
-const userAvatar = ref(resolveAvatar());
+// 头像覆盖值：个人中心改头像后写入
+const avatarOverride = ref(readSessionAvatar());
 
 const navMode = ref('side');
 // const useTabs = ref(false);
@@ -112,7 +112,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown));
 // 个人中心保存事件：带新头像 URL → 顶栏立即更新
 function onProfileUpdated(e) {
   const newAvatar = e?.detail?.adminAvatar || '';
-  userAvatar.value = newAvatar || defaultAvatar;
+  avatarOverride.value = newAvatar;
   try { sessionStorage.setItem(AVATAR_KEY, newAvatar) } catch {}
 }
 onMounted(() => window.addEventListener('admin-profile-updated', onProfileUpdated));
@@ -125,14 +125,39 @@ onMounted(() => {
   }
 });
 
-// 账号文案（单店模式，没有店铺有效期）
-const accountTitle = () => getCurrentUser()?.username || '未登录';
-
 // 当前登录信息（token 存在 sessionStorage，路由切换后重新解析，驱动菜单刷新）
 const currentUser = ref(getCurrentUser());
 watch(() => route.fullPath, () => {
   currentUser.value = getCurrentUser();
 }, { immediate: true });
+
+// 登录成功事件：登录页写入 token 后广播，顶栏账号名/头像立即更新，不用刷新页面
+function onLoginSuccess() {
+  const prevId = currentUser.value?.id;
+  currentUser.value = getCurrentUser();
+  // 切换账号时关掉上个账号可能还开着的指引，避免串账号
+  if (prevId !== currentUser.value?.id) closeGuide();
+}
+onMounted(() => window.addEventListener('admin-login-success', onLoginSuccess));
+onBeforeUnmount(() => window.removeEventListener('admin-login-success', onLoginSuccess));
+
+// 每个账号在每个页面首次进入自动弹一次操作指引。
+// 页面自身的 onMounted 也会触发；这里兜底 keep-alive 缓存页面（再次进入只走 onActivated，不会重新 mounted）。
+let guideTimer = 0;
+watch(
+    () => [route.name, currentUser.value?.id],
+    () => {
+      clearTimeout(guideTimer);
+      if (!currentUser.value?.id || !hasGuide(route.name)) return;
+      guideTimer = setTimeout(() => autoStartGuide(route.name), 1000);
+    },
+    {immediate: true}
+);
+onBeforeUnmount(() => clearTimeout(guideTimer));
+
+// 账号文案（单店模式，没有店铺有效期）
+// 从 currentUser 派生：登录后不刷新页面也能同步显示账号名
+const accountTitle = computed(() => currentUser.value?.username || '未登录');
 
 // 菜单过滤：按 meta.permission 和 renderMenu 生成 stepin 需要的菜单树
 function canUse(user, permission) {
@@ -178,13 +203,18 @@ function buildMenu(routes, basePath, user) {
 
 const menuList = computed(() => buildMenu(router.options.routes, '', currentUser.value));
 
-// 顶栏显示店铺名；头像来自上面的 ref userAvatar（sessionStorage → JWT → 默认）
+// 头像三级回退：个人中心保存的头像 → JWT 里的 adminAvatar → 默认静态头像
+const userAvatar = computed(() =>
+    avatarOverride.value || currentUser.value?.adminAvatar || defaultAvatar
+);
+
+// 顶栏显示店铺名；头像来自上面的 computed
 const user = computed(() => ({
-  name: shop.value?.name || accountTitle(),
+  name: shop.value?.name || accountTitle.value,
   avatar: userAvatar.value,
   menuList: [
     {
-      title: accountTitle(),
+      title: accountTitle.value,
       key: 'account',
       icon: 'UserOutlined',
       onClick: () => {},
@@ -214,6 +244,9 @@ const user = computed(() => ({
             .finally(() => {
               removeToken()
               disconnectOrderNotify()
+              // 清空登录态：菜单里的账号名立即回到「未登录」
+              currentUser.value = null
+              avatarOverride.value = ''
               router.push('/front/login')
             })
       },

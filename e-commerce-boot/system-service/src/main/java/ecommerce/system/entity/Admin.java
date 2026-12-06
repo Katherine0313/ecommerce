@@ -17,7 +17,7 @@ import java.time.LocalDateTime;
 public class Admin {
     private Long id;
     private String username;
-    /** 密码（开发期明文存储，生产换 BCrypt 后此处存密文） */
+    /** 密码（开发期明文存储，不做加密） */
     private String password;
     private String name;
     private String phone;

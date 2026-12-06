@@ -17,7 +17,7 @@
     <div class="filter-bar">
       <a-form layout="inline">
         <a-form-item label="收退款日期">
-          <a-range-picker v-model:value="dateRange" :allow-clear="false" />
+          <a-range-picker v-model:value="dateRange" :allow-clear="false" :placeholder="['开始时间', '结束时间']" />
         </a-form-item>
         <a-form-item>
           <a-select v-model:value="query.bizType" style="width: 130px" :options="bizTypeOptions" />

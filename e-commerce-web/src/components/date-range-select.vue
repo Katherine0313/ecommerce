@@ -4,7 +4,7 @@
       <a-select-option v-for="opt in options" :key="opt.value" :value="opt.value">{{ opt.label }}</a-select-option>
     </a-select>
     <a-range-picker v-model:value="range" :show-time="{ format: 'HH:mm' }" style="margin-left: 8px"
-                    @change="onChange" :placeholder="['开始日期', '结束日期']" />
+                    @change="onChange" :placeholder="['开始时间', '结束时间']" />
   </div>
 </template>
 <script setup>

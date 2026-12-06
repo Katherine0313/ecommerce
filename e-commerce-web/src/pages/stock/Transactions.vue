@@ -31,7 +31,8 @@
           </a-select>
         </a-col>
         <a-col :xs="24" :sm="12" :md="6">
-          <a-range-picker v-model:value="filters.range" style="width: 100%" show-time format="YYYY-MM-DD HH:mm" />
+          <a-range-picker v-model:value="filters.range" style="width: 100%" show-time format="YYYY-MM-DD HH:mm"
+                          :placeholder="['开始时间', '结束时间']" />
         </a-col>
         <a-col :xs="24" :sm="12" :md="4">
           <a-button type="primary" @click="onSearch">查询</a-button>

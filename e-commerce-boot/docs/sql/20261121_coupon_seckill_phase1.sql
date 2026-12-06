@@ -33,10 +33,11 @@ CREATE TABLE IF NOT EXISTS `coupon_seckill_order` (
   `cancel_time` datetime DEFAULT NULL,
   `refund_time` datetime DEFAULT NULL,
   `update_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  `active_flag` tinyint GENERATED ALWAYS AS (CASE WHEN `status` IN (1,2,4) THEN 1 ELSE NULL END) STORED COMMENT '占用同券购买资格：1 占用，NULL 已取消可重购',
   PRIMARY KEY (`id`),
   UNIQUE KEY `uk_coupon_seckill_order_no` (`order_no`),
   UNIQUE KEY `uk_coupon_seckill_order_user` (`coupon_user_id`),
-  UNIQUE KEY `uk_coupon_seckill_order_coupon_user` (`coupon_id`, `user_id`),
+  UNIQUE KEY `uk_coupon_seckill_order_coupon_user_active` (`coupon_id`, `user_id`, `active_flag`),
   KEY `idx_coupon_seckill_order_user` (`user_id`, `create_time`),
   KEY `idx_coupon_seckill_order_timeout` (`status`, `expire_time`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='秒杀优惠券购买订单';

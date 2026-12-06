@@ -7,9 +7,10 @@
       @ok="submit"
       @cancel="close"
       @update:visible="v => emit('update:visible', v)"
+      wrap-class-name="guide-adj-form"
   >
     <a-form layout="vertical">
-      <a-form-item label="备注（选填）">
+      <a-form-item label="备注（选填）" data-guide="stk-type">
         <a-textarea v-model:value="remark" :rows="2" show-count maxLength="200" />
       </a-form-item>
     </a-form>
@@ -19,9 +20,9 @@
       <span style="color: #8c8c8c; font-weight: 400; font-size: 12px; margin-left: 8px">
         填写调整后库存数量，差异为 0 的行将被忽略
       </span>
-      <a-button type="link" style="padding-left: 8px" @click="addRow">+ 添加行</a-button>
+      <a-button type="link" style="padding-left: 8px" data-guide="stk-addrow" @click="addRow">+ 添加行</a-button>
     </div>
-    <a-table :dataSource="rows" :pagination="false" size="small" row-key="rowKey" bordered>
+    <a-table :dataSource="rows" :pagination="false" size="small" row-key="rowKey" bordered data-guide="stk-table">
       <a-table-column title="SKU 搜索">
         <template #default="{ record }">
           <!-- 选中后改用紧凑 div 展示：a-select 的回显文案太长会把整个表格列宽挤变形 -->
