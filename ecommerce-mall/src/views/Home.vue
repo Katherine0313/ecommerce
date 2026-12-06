@@ -141,10 +141,10 @@ function onDragEnd() {
 // categoryName：按分类名匹配首页分类树（含子串匹配，如「配件」命中「数码配件」），
 // 点击后进该分类的商品列表页
 const FALLBACK_BANNERS = [
-  {src: '/swiper/swiper1.webp', alt: '手机', categoryName: '手机'},
-  {src: '/swiper/swiper2.webp', alt: '电脑', categoryName: '电脑'},
-  {src: '/swiper/swiper3.webp', alt: '相机', categoryName: '相机'},
-  {src: '/swiper/swiper4.webp', alt: '配件', categoryName: '配件'},
+  {src: '/swiper/swiper1.webp?v=2', alt: '手机', categoryName: '手机'},
+  {src: '/swiper/swiper2.webp?v=2', alt: '电脑', categoryName: '电脑'},
+  {src: '/swiper/swiper3.webp?v=2', alt: '相机', categoryName: '相机'},
+  {src: '/swiper/swiper4.webp?v=2', alt: '配件', categoryName: '配件'},
 ]
 const banners = ref([])
 
@@ -345,7 +345,7 @@ onBeforeUnmount(() => {
         <!-- 中间：Banner 轮播 -->
         <div class="banner">
           <div class="banner-wrap">
-            <el-carousel class="banner-carousel" height="100%" :interval="5000" arrow="hover">
+            <el-carousel class="banner-carousel" height="100%" :interval="5000" arrow="hover" lazy>
               <el-carousel-item v-for="(b, i) in displayBanners" :key="i">
                 <!-- 站内跳转走 router-link，外部链接用 a 标签新窗口打开 -->
                 <router-link v-if="b.link && b.link.startsWith('/')" :to="b.link" class="banner-link"

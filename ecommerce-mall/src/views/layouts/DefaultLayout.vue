@@ -29,7 +29,7 @@ const keyword = ref('')
 // 淘宝式热门搜索词：点击直接搜索
 const HOT_KEYWORDS = ['手机', '笔记本', '平板', '耳机', '手表', '相机']
 // 站点 Logo：后端 /image 静态目录托管（与 StoreCard 同源）
-const logoUrl = '/image/zongjie.webp'
+const logoUrl = '/image/zongjie.webp?v=2'
 // 购物车是独立页面（/cart），头部入口直接跳路由
 
 // 登录后头像：从后端拉用户资料，没设置过头像时回退到站点 logo

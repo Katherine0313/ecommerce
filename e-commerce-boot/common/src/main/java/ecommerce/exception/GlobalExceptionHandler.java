@@ -9,6 +9,7 @@ import org.springframework.web.ErrorResponse;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
 /**
  * 全局异常处理器：把异常统一转成 Result + 真实 HTTP 状态码返回，避免每个 Controller 自己 try-catch
@@ -34,6 +35,17 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(HttpMessageNotReadableException.class)
     public ResponseEntity<Result<Void>> handleUnreadable(HttpMessageNotReadableException e) {
         log.warn("请求体解析失败: {}", e.getMessage());
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                .body(Result.error("INVALID_PARAMS", "请求参数格式错误"));
+    }
+
+    /**
+     * 路径/查询参数类型不匹配（如 id 传了 "undefined"）
+     * 属于调用方问题，返回 400，避免被打成 500 并打印完整堆栈
+     */
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    public ResponseEntity<Result<Void>> handleTypeMismatch(MethodArgumentTypeMismatchException e) {
+        log.warn("请求参数类型错误: name={}, value={}", e.getName(), e.getValue());
         return ResponseEntity.status(HttpStatus.BAD_REQUEST)
                 .body(Result.error("INVALID_PARAMS", "请求参数格式错误"));
     }

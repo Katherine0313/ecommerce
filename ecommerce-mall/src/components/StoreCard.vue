@@ -42,7 +42,7 @@
 <script setup>
 // 单店模式：店名与站点 Logo 保持一致；Logo 由后端 /image 静态目录托管
 const shopName = '杰米商城'
-const logoSrc = '/image/zongjie.webp'
+const logoSrc = '/image/zongjie.webp?v=2'
 </script>
 
 <style scoped>

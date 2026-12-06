@@ -121,8 +121,17 @@
 		},
 		onLoad(options) {
 			this.orderId = options.id
+			// 分享、页面栈恢复或直接启动页面时可能没有 id，此时请求会拼出 /api/orders/undefined
+			if (!this.orderId) {
+				uni.showToast({ title: '订单参数缺失，请从订单列表进入', icon: 'none' })
+				setTimeout(() => {
+					if (getCurrentPages().length > 1) uni.navigateBack()
+					else uni.switchTab({ url: '/pages/index/index' })
+				}, 800)
+			}
 		},
 		onShow() {
+			if (!this.orderId) return
 			this.loadDetail()
 		},
 		methods: {

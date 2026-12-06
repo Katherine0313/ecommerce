@@ -10,7 +10,7 @@ const route = useRoute()
 const router = useRouter()
 const userStore = useUserStore()
 // 站点 Logo：后端 /image 静态目录托管
-const logoUrl = '/image/zongjie.webp'
+const logoUrl = '/image/zongjie.webp?v=2'
 
 // 登录页是独立路由页：不在 DefaultLayout 里（没有头尾），单独铺满
 // view=login 登录视图 / register 注册视图；登录内部再分两个 tab
