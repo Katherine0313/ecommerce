@@ -27,22 +27,18 @@
       <template #default="{record}">
         <a-button v-permission="'aftersale:aftersale:audit'" type="primary" style="margin-right:15px;"
                   @click="handleOnlyRefundReview(record)">售后审核</a-button>
-        <a-button @click="handleOnlyRefundDetail(record)">售后详情</a-button>
         <a-button v-permission="'aftersale:aftersale:remove'" type="link" @click="handleDeleteOnlyRefund(record)">删除</a-button>
       </template>
     </a-table-column>
   </a-table>
   <!--售后审核组件，商家的-->
   <OnlyRefundReview ref="onlyRefundReviewRef" :afterSaleStatus="afterSaleStatus" @refresh="loadData"/>
-  <!--售后详情组件，用户的-->
-  <OnlyRefundDetail ref="onlyRefundDetailRef" :afterSaleStatus="afterSaleStatus"/>
 </template>
 
 <script setup>
 import { inject, onMounted, ref, computed, watch } from 'vue'
 import { getAfterSales,getAfterSaleStatus,deleteAfterSale } from '@/api/afterSale.js'
 import {getOrderStatus} from '@/api/orders.js'
-import OnlyRefundDetail from './OnlyRefundDetail.vue'
 import OnlyRefundReview from './OnlyRefundReview.vue'
 import {message,Modal} from 'ant-design-vue'
 // ================ 获取售后列表 ===================
@@ -113,11 +109,6 @@ const handleDeleteOnlyRefund = (record) => {
 const onlyRefundReviewRef = ref(null)
 const handleOnlyRefundReview = (record) => {
   onlyRefundReviewRef.value.onlyRefundReviewOpen(record)
-}
-// ================== 售后详情 =================
-const onlyRefundDetailRef = ref(null)
-const handleOnlyRefundDetail = (record) => {
-  onlyRefundDetailRef.value.onlyRefundDetailOpen(record)
 }
 // =============== 管理员身份 ===================
 </script>

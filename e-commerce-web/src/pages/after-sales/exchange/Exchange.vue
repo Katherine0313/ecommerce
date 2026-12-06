@@ -27,15 +27,12 @@
       <template #default="{record}">
         <a-button v-permission="'aftersale:aftersale:audit'" type="primary" style="margin-right:15px;"
                   @click="handleExchangeReview(record)">售后审核</a-button>
-        <a-button @click="handleExchangeDetail(record)">售后详情</a-button>
         <a-button v-permission="'aftersale:aftersale:remove'" type="link" @click="handleDelete(record)">删除</a-button>
       </template>
     </a-table-column>
   </a-table>
   <!--售后审核组件，商家的-->
   <ExchangeReview ref="exchangeReviewRef" :afterSaleStatus="afterSaleStatus" @refresh="loadData"/>
-  <!--售后详情组件，用户的-->
-  <ExchangeDetail ref="exchangeDetailRef" :afterSaleStatus="afterSaleStatus"/>
 </template>
 
 <script setup>
@@ -43,7 +40,6 @@ import { inject, onMounted,watch,ref,computed} from 'vue'
 import { deleteAfterSale,getAfterSaleStatus,getAfterSales } from '@/api/afterSale.js'
 import {getOrderStatus} from '@/api/orders.js'
 import { message, Modal } from 'ant-design-vue'
-import ExchangeDetail from './ExchangeDetail.vue'
 import ExchangeReview from './ExchangeReview.vue'
 // ================ 获取售后列表 ===================
 const afterSaleList = ref([])
@@ -111,11 +107,6 @@ const handleDelete = (record) => {
 const exchangeReviewRef = ref(null)
 const handleExchangeReview = (record) => {
   exchangeReviewRef.value.exchangeReviewOpen(record)
-}
-// ================== 售后详情 =================
-const exchangeDetailRef = ref(null)
-const handleExchangeDetail = (record) => {
-  exchangeDetailRef.value.exchangeDetailOpen(record)
 }
 // =============== 管理员身份 ===================
 </script>

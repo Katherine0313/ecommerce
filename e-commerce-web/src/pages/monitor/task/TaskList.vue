@@ -157,7 +157,6 @@ const serviceOptions = [
   'product-service',
   'aftersale-service',
   'user-service',
-  'file-service',
 ]
 
 const formVisible = ref(false)
