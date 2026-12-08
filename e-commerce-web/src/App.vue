@@ -162,16 +162,21 @@ onBeforeUnmount(() => clearTimeout(guideTimer));
 const accountTitle = computed(() => currentUser.value?.username || '未登录');
 
 // 侧边栏：直接由后端菜单树生成（后端已按角色过滤，页面级权限无需再判断）
-function toStepinMenu(nodes) {
+// 只有一级菜单渲染 icon：二级项带 icon 会把文字往右顶，看起来像错位/多了一层缩进
+function toStepinMenu(nodes, depth = 0) {
   return (nodes || []).map((node) => {
-    const children = toStepinMenu(node.children);
+    const children = toStepinMenu(node.children, depth + 1);
+    const meta = depth === 0 ? {icon: node.icon} : {};
     if (node.type === 'M') {
       if (!children.length) return null;
+      // 大部分一级分组在库里没有 path，必须生成唯一 key，
+      // 否则多个分组共用空串会被 stepin 拼成同一个 '/'，导致展开/选中互相串
+      const groupKey = node.path || `/menu-${node.id}`;
       return {
-        path: node.path || '',
+        path: groupKey,
         title: node.name,
-        key: node.path || `menu-${node.id}`,
-        meta: {icon: node.icon},
+        key: groupKey,
+        meta,
         children,
       };
     }
@@ -180,7 +185,7 @@ function toStepinMenu(nodes) {
       path: node.path,
       title: node.name,
       key: node.path,
-      meta: {icon: node.icon},
+      meta,
       children,
     };
   }).filter(Boolean);

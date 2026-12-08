@@ -89,7 +89,9 @@ router.beforeEach(async (to, from, next) => {
                 return
             }
         }
-        next({ ...to, replace: true })
+        // 刷新深链接时此时才注册出真实路由，必须按 path 重新解析；
+        // 不能用 next({...to})：to 已在动态路由注册前被解析成 404，会带着 404 的 name 再跳一次
+        next({ path: to.fullPath, replace: true })
         return
     }
 

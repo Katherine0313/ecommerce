@@ -1,5 +1,6 @@
 // ==================== 路由实例（常量路由 + 后端菜单动态路由） ====================
-import { createRouter, createWebHistory } from 'vue-router'
+import { createRouter, createWebHistory, RouterView } from 'vue-router'
+import { h } from 'vue'
 import { getMyMenus } from '@/api/menu'
 import { menuState, setMenus } from '@/utils/menu'
 import { getToken } from '@/utils/token'
@@ -132,13 +133,26 @@ function resolveComponent(component) {
         || null
 }
 
-/** 把菜单树里的 C 节点拍平成路由（侧边栏层级仍由菜单树决定） */
-function buildMenuRoutes(nodes, acc = []) {
+/** 分组菜单没有 path 时用的唯一路径，和侧边栏 key 保持一致 */
+function groupPath(node) {
+    return node.path || `/menu-${node.id}`
+}
+
+/** 目录分组的占位组件：自己不渲染页面，只把子路由交给 router-view */
+const MenuGroup = { name: 'MenuGroup', render: () => h(RouterView) }
+
+/**
+ * 按菜单树注册嵌套路由。
+ * C 页面挂在所属 M 分组下，这样 route.matched 能带上父级 path，
+ * stepin 侧边栏才会自动展开当前页面所在分组、并高亮正确的菜单项。
+ */
+function buildMenuRoutes(nodes) {
+    const routes = []
     ;(nodes || []).forEach((node) => {
         if (node.type === 'C' && node.path) {
             const component = resolveComponent(node.component)
             if (component) {
-                acc.push({
+                routes.push({
                     path: node.path,
                     name: routeNames[node.path] || `menu-${node.id}`,
                     meta: {
@@ -151,12 +165,26 @@ function buildMenuRoutes(nodes, acc = []) {
                     component,
                 })
             }
+            return
         }
-        if (node.children && node.children.length) {
-            buildMenuRoutes(node.children, acc)
+        if (node.type === 'M') {
+            const children = buildMenuRoutes(node.children)
+            if (!children.length) return
+            routes.push({
+                path: groupPath(node),
+                name: `menu-group-${node.id}`,
+                meta: {
+                    isLogin: true,
+                    title: node.name,
+                    icon: node.icon,
+                },
+                component: MenuGroup,
+                redirect: children[0].path,
+                children,
+            })
         }
     })
-    return acc
+    return routes
 }
 
 /**
