@@ -1,0 +1,87 @@
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+rule_files:
+  - /etc/prometheus/alerts.yml
+
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets: ["alertmanager:9093"]
+
+scrape_configs:
+  # 7 个 Spring Boot 服务：走 Docker 内网容器名
+  - job_name: spring-boot
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["gateway:8080"]
+        labels: { service: gateway }
+      - targets: ["auth-service:9001"]
+        labels: { service: auth-service }
+      - targets: ["product-service:9003"]
+        labels: { service: product-service }
+      - targets: ["order-service:9004"]
+        labels: { service: order-service }
+      - targets: ["aftersale-service:9005"]
+        labels: { service: aftersale-service }
+      - targets: ["user-service:9006"]
+        labels: { service: user-service }
+      - targets: ["system-service:9008"]
+        labels: { service: system-service }
+
+  # Python ai-service：/metrics 由 prometheus-fastapi-instrumentator 暴露
+  - job_name: ai-service
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["ai-service:8000"]
+
+  # 注册中心：Nacos 2.x/3.x 的 actuator 在控制台端口（容器内 8080）
+  - job_name: nacos
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["nacos:8080"]
+
+  # MQ：management 镜像自带 rabbitmq_prometheus 插件，暴露 15692
+  - job_name: rabbitmq
+    static_configs:
+      - targets: ["rabbitmq:15692"]
+
+  # MySQL / Redis 指标由 exporter 采集（exporter 容器在 compose 里）
+  - job_name: mysql
+    static_configs:
+      - targets: ["mysqld-exporter:9104"]
+
+  - job_name: redis
+    static_configs:
+      - targets: ["redis-exporter:9121"]
+
+  # 宿主机
+  - job_name: node
+    static_configs:
+      - targets: ["node-exporter:9100"]
+
+  # 容器
+  - job_name: cadvisor
+    static_configs:
+      - targets: ["cadvisor:8080"]
+
+  # 公网拨测：从服务器出口真实访问三端入口，验证 Nginx / 证书 / 后端整链路
+  - job_name: blackbox-http
+    metrics_path: /probe
+    params:
+      module: [http_2xx]
+    static_configs:
+      - targets: ["https://api.jiemids.com/api/products/feed"]
+        labels: { name: api }
+      - targets: ["https://www.jiemids.com/"]
+        labels: { name: admin-web }
+      - targets: ["https://www.xiaojiecpn.com/"]
+        labels: { name: mall-web }
+    relabel_configs:
+      - source_labels: [__address__]
+        target_label: __param_target
+      - source_labels: [__param_target]
+        target_label: instance
+      - target_label: __address__
+        replacement: blackbox-exporter:9115

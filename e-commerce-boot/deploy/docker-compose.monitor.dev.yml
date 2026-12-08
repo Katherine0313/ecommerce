@@ -1,0 +1,31 @@
+# 本地开发专用监控：只起 Prometheus + Grafana，抓取宿主机 IDEA 里跑的服务。
+# 用法：cd deploy && docker compose -f docker-compose.monitor.dev.yml up -d
+# 访问：http://127.0.0.1:13000（Grafana，admin / admin）
+services:
+  prometheus:
+    image: prom/prometheus:v2.55.1
+    container_name: prometheus-dev
+    restart: unless-stopped
+    command:
+      - "--config.file=/etc/prometheus/prometheus.yml"
+      - "--storage.tsdb.path=/prometheus"
+      - "--storage.tsdb.retention.time=3d"
+    volumes:
+      - ./monitoring/prometheus.dev.yml:/etc/prometheus/prometheus.yml:ro
+      - ./monitoring-data/prometheus:/prometheus
+    ports:
+      - "127.0.0.1:19090:9090"
+
+  grafana:
+    image: grafana/grafana-oss:11.3.1
+    container_name: grafana-dev
+    restart: unless-stopped
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: admin
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    volumes:
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring-data/grafana:/var/lib/grafana
+    ports:
+      - "127.0.0.1:13000:3000"

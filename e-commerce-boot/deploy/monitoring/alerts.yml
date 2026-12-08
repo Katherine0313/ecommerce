@@ -1,0 +1,168 @@
+groups:
+  - name: ecommerce-basic
+    rules:
+      - alert: ServiceDown
+        expr: up == 0
+        for: 1m
+        labels: { severity: critical }
+        annotations:
+          summary: "{{ $labels.job }} / {{ $labels.instance }} 抓取失败超过 1 分钟"
+
+      - alert: JvmHeapHigh
+        expr: |
+          sum by (service) (jvm_memory_used_bytes{area="heap"})
+          / sum by (service) (jvm_memory_max_bytes{area="heap"}) > 0.85
+        for: 5m
+        labels: { severity: warning }
+        annotations:
+          summary: "{{ $labels.service }} JVM 堆使用率超过 85%"
+
+      - alert: HttpP99Slow
+        expr: |
+          histogram_quantile(0.99,
+            sum by (le, service) (rate(http_server_requests_seconds_bucket[5m]))
+          ) > 2
+        for: 5m
+        labels: { severity: warning }
+        annotations:
+          summary: "{{ $labels.service }} 接口 P99 超过 2 秒"
+
+      # 说明：cAdvisor 0.49 不认 Docker 29 的 overlayfs（containerd）存储驱动，
+      # 容器指标没有 name 标签，因此容器级告警改为按主机内存水位兜底。
+      - alert: NodeMemoryHigh
+        expr: (1 - node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes) > 0.9
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: "主机内存使用率超过 90%"
+
+      - alert: EndpointProbeFailed
+        expr: probe_success == 0
+        for: 2m
+        labels: { severity: critical }
+        annotations:
+          summary: "公网拨测失败：{{ $labels.name }}（{{ $labels.instance }}）"
+
+      - alert: DiskSpaceLow
+        expr: |
+          node_filesystem_avail_bytes{mountpoint="/",fstype!~"tmpfs|overlay"}
+          / node_filesystem_size_bytes{mountpoint="/",fstype!~"tmpfs|overlay"} < 0.15
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: "根分区剩余空间不足 15%"
+
+      # blackbox 对 https 目标自带 probe_ssl_earliest_cert_expiry，提前 14 天预警
+      - alert: TlsCertExpiringSoon
+        expr: probe_ssl_earliest_cert_expiry - time() < 86400 * 14
+        for: 1h
+        labels: { severity: warning }
+        annotations:
+          summary: "证书 {{ $labels.instance }} 将在 14 天内过期"
+
+  # 业务告警：服务活着但业务链路坏了（水位、队列、成功率）
+  - name: ecommerce-business
+    rules:
+      # 白天（9-23 点）下单量几乎归零，多半是链路断了；夜间不上报避免误报
+      - alert: OrderPlacedDrop
+        expr: |
+          sum(rate(ecommerce_order_placed_total[10m])) < 0.1
+          and on() (hour() >= 9 and hour() < 23)
+        for: 15m
+        labels: { severity: critical }
+        annotations:
+          summary: "下单量接近 0（10 分钟窗口），检查网关/订单服务/MQ"
+
+      # 支付成功率太低；要求下单量足够才判，避免 1 单失败就触发
+      - alert: PaymentSuccessRateLow
+        expr: |
+          sum(rate(ecommerce_order_paid_total[30m]))
+          / sum(rate(ecommerce_order_placed_total{channel="normal"}[30m])) < 0.3
+          and sum(rate(ecommerce_order_placed_total[30m])) > 0.05
+        for: 15m
+        labels: { severity: warning }
+        annotations:
+          summary: "支付成功率低于 30%（口径：支付数/下单数）"
+
+      - alert: SeckillFailureHigh
+        expr: |
+          sum(rate(ecommerce_seckill_request_total{result!~"success|queued"}[5m]))
+          / sum(rate(ecommerce_seckill_request_total[5m])) > 0.8
+          and sum(rate(ecommerce_seckill_request_total[5m])) > 0.1
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: "秒杀失败率超过 80%，检查 Redis 预扣与库存"
+
+      - alert: RabbitMqBacklog
+        expr: sum by (queue) (rabbitmq_queue_messages_ready{queue=~".*(seckill|order|delay).*"}) > 1000
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: "MQ 队列积压：{{ $labels.queue }}"
+
+      - alert: RedisMemoryHigh
+        expr: |
+          redis_memory_used_bytes / redis_memory_max_bytes > 0.85
+          and redis_memory_max_bytes > 0
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: "Redis 内存使用超过 85%"
+
+      - alert: MysqlConnectionsHigh
+        expr: |
+          mysql_global_status_threads_connected
+          / mysql_global_variables_max_connections > 0.8
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: "MySQL 连接数接近上限"
+
+      # 容器指标来自 node-exporter textfile（宿主 cron 跑 docker-stats.sh）
+      - alert: ContainerMemoryHigh
+        expr: |
+          docker_container_mem_usage_bytes
+          / docker_container_mem_limit_bytes > 0.9
+          and docker_container_mem_limit_bytes > 0
+        for: 5m
+        labels: { severity: warning }
+        annotations:
+          summary: "容器 {{ $labels.name }} 内存超过上限的 90%"
+
+      - alert: ContainerRestarted
+        expr: changes(docker_container_restart_count[15m]) > 0
+        for: 1m
+        labels: { severity: warning }
+        annotations:
+          summary: "容器 {{ $labels.name }} 在 15 分钟内发生过重启"
+
+      - alert: SlowSqlSpike
+        expr: ecommerce_slow_sql_count{window="5m"} > 20
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: "近 5 分钟慢 SQL 超过 20 条，检查慢查询与索引"
+
+      # 前端 RUM 指标（system-service 聚合）：LCP P75 偏慢
+      - alert: FrontendLcpSlow
+        expr: |
+          histogram_quantile(0.75,
+            sum by (le) (rate(frontend_web_vital_seconds_bucket{metric="LCP"}[10m]))
+          ) > 2.5
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: "前端 LCP P75 超过 2.5 秒（10 分钟窗口）"
+
+      # 前端 JS 错误突增：5 分钟 >50 条且明显高于前 1 小时基线
+      - alert: FrontendJsErrorSpike
+        expr: |
+          sum(rate(frontend_web_js_error_total[5m])) * 300 > 50
+          and sum(rate(frontend_web_js_error_total[5m]))
+              > 3 * sum(rate(frontend_web_js_error_total[1h] offset 5m))
+        for: 5m
+        labels: { severity: warning }
+        annotations:
+          summary: "前端 JS 错误数突增，检查最近发布或接口异常"
+

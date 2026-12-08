@@ -1,0 +1,11 @@
+modules:
+  # 2xx 即视为健康；跟随跳转，15 秒超时
+  http_2xx:
+    prober: http
+    timeout: 15s
+    http:
+      valid_http_versions: ["HTTP/1.1", "HTTP/2.0"]
+      valid_status_codes: [200, 201, 204, 301, 302]
+      method: GET
+      follow_redirects: true
+      preferred_ip_protocol: ip4
