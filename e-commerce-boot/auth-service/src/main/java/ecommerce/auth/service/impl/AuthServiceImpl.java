@@ -397,6 +397,7 @@ public class AuthServiceImpl implements AuthService {
                     .name(menu.getMenuName())
                     .type(menu.getMenuType())
                     .path(menu.getPath())
+                    .component(menu.getComponent())
                     .perms(menu.getPerms())
                     .icon(menu.getIcon())
                     .sortOrder(menu.getSortOrder())

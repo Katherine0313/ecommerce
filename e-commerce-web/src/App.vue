@@ -48,6 +48,8 @@ import {configTheme, themeList} from '@/theme';
 import {getToken, removeToken} from '@/utils/token';
 import {logout} from '@/api/auth.js';
 import {getCurrentUser} from '@/utils/auth';
+import {menuState} from '@/utils/menu';
+import {resetDynamicRoutes} from '@/router/index';
 import {connectOrderNotify, disconnectOrderNotify} from '@/utils/orderNotify';
 import {shop} from '@/utils/shop';
 import {useIsMobile} from '@/composables/useMediaQuery';
@@ -159,49 +161,32 @@ onBeforeUnmount(() => clearTimeout(guideTimer));
 // 从 currentUser 派生：登录后不刷新页面也能同步显示账号名
 const accountTitle = computed(() => currentUser.value?.username || '未登录');
 
-// 菜单过滤：按 meta.permission 和 renderMenu 生成 stepin 需要的菜单树
-function canUse(user, permission) {
-  if (!permission) return true;
-  // 历史 token 可能缺少 permissions 字段，兜底成空数组避免报错
-  const permissions = Array.isArray(user?.permissions) ? user.permissions : [];
-  return permissions.includes('*:*:*') || permissions.includes(permission);
-}
-
-function joinPath(base, path) {
-  if (!path) return base || '/';
-  if (path.startsWith('/')) return path;
-  return (base.endsWith('/') ? base : base + '/') + path;
-}
-
-function buildMenu(routes, basePath, user) {
-  const list = [];
-  (routes || []).forEach((item) => {
-    if (item.meta?.renderMenu === false) return;
-    const fullPath = joinPath(basePath, item.path);
-    const children = buildMenu(item.children, fullPath, user);
-    const allowed = canUse(user, item.meta?.permission);
-    // 有子路由但全部被过滤掉时，父目录也不再显示
-    if (item.children?.length && !children.length) return;
-    // 页面本身没权限则整项隐藏
-    if (!allowed) return;
-    list.push({
-      path: fullPath,
-      title: item.meta?.title || item.name || fullPath,
-      key: fullPath,
-      meta: {
-        icon: item.meta?.icon,
-        badge: item.meta?.badge,
-        target: item.meta?.target,
-        href: item.meta?.href,
-        view: item.meta?.view,
-      },
+// 侧边栏：直接由后端菜单树生成（后端已按角色过滤，页面级权限无需再判断）
+function toStepinMenu(nodes) {
+  return (nodes || []).map((node) => {
+    const children = toStepinMenu(node.children);
+    if (node.type === 'M') {
+      if (!children.length) return null;
+      return {
+        path: node.path || '',
+        title: node.name,
+        key: node.path || `menu-${node.id}`,
+        meta: {icon: node.icon},
+        children,
+      };
+    }
+    if (!node.path) return null;
+    return {
+      path: node.path,
+      title: node.name,
+      key: node.path,
+      meta: {icon: node.icon},
       children,
-    });
-  });
-  return list;
+    };
+  }).filter(Boolean);
 }
 
-const menuList = computed(() => buildMenu(router.options.routes, '', currentUser.value));
+const menuList = computed(() => toStepinMenu(menuState.list));
 
 // 头像三级回退：个人中心保存的头像 → JWT 里的 adminAvatar → 默认静态头像
 const userAvatar = computed(() =>
@@ -244,9 +229,10 @@ const user = computed(() => ({
             .finally(() => {
               removeToken()
               disconnectOrderNotify()
-              // 清空登录态：菜单里的账号名立即回到「未登录」
+              // 清空登录态与上一个账号注册的动态路由/菜单
               currentUser.value = null
               avatarOverride.value = ''
+              resetDynamicRoutes()
               router.push('/front/login')
             })
       },

@@ -3,12 +3,15 @@ package ecommerce.system.service.impl;
 import ecommerce.system.dto.AdminMenuDTO;
 import ecommerce.system.entity.AdminMenu;
 import ecommerce.system.mapper.AdminMenuMapper;
+import ecommerce.system.mapper.RbacMapper;
 import ecommerce.system.service.AdminMenuService;
 import ecommerce.system.support.AdminTokenInvalidator;
 import ecommerce.system.vo.AdminMenuVO;
+import ecommerce.system.vo.MenuVO;
 import ecommerce.exception.BusinessException;
 import ecommerce.log.LogDetail;
 import ecommerce.log.OperationLog;
+import ecommerce.utils.UserContext;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -34,11 +37,14 @@ public class AdminMenuServiceImpl implements AdminMenuService {
     private static final int MAX_PARENT_DEPTH = 64;
 
     private final AdminMenuMapper adminMenuMapper;
+    private final RbacMapper rbacMapper;
     private final AdminTokenInvalidator adminTokenInvalidator;
 
     public AdminMenuServiceImpl(AdminMenuMapper adminMenuMapper,
+                                RbacMapper rbacMapper,
                                 AdminTokenInvalidator adminTokenInvalidator) {
         this.adminMenuMapper = adminMenuMapper;
+        this.rbacMapper = rbacMapper;
         this.adminTokenInvalidator = adminTokenInvalidator;
     }
 
@@ -62,6 +68,48 @@ public class AdminMenuServiceImpl implements AdminMenuService {
                 .comparing(AdminMenuVO::getSortOrder, Comparator.nullsLast(Integer::compareTo))
                 .thenComparing(AdminMenuVO::getId, Comparator.nullsLast(Long::compareTo));
         sortTree(roots, bySort);
+        return roots;
+    }
+
+    @Override
+    public List<MenuVO> myMenus() {
+        Long adminId = UserContext.getUserId();
+        if (adminId == null) {
+            return List.of();
+        }
+        boolean superAdmin = UserContext.getRoles().contains("admin")
+                || UserContext.getPermissions().contains("*:*:*");
+        List<AdminMenu> menus = superAdmin
+                ? rbacMapper.listAllMenus()
+                : rbacMapper.listMenusByAdminId(adminId);
+        Map<Long, MenuVO> nodes = new LinkedHashMap<>();
+        for (AdminMenu menu : menus) {
+            nodes.put(menu.getId(), MenuVO.builder()
+                    .id(menu.getId())
+                    .parentId(menu.getParentId())
+                    .name(menu.getMenuName())
+                    .type(menu.getMenuType())
+                    .path(menu.getPath())
+                    .component(menu.getComponent())
+                    .perms(menu.getPerms())
+                    .icon(menu.getIcon())
+                    .sortOrder(menu.getSortOrder())
+                    .children(new ArrayList<>())
+                    .build());
+        }
+        List<MenuVO> roots = new ArrayList<>();
+        for (MenuVO node : nodes.values()) {
+            MenuVO parent = node.getParentId() == null ? null : nodes.get(node.getParentId());
+            if (parent == null) {
+                roots.add(node);
+            } else {
+                parent.getChildren().add(node);
+            }
+        }
+        Comparator<MenuVO> bySort = Comparator.comparing(MenuVO::getSortOrder,
+                Comparator.nullsLast(Integer::compareTo));
+        roots.sort(bySort);
+        roots.forEach(root -> root.getChildren().sort(bySort));
         return roots;
     }
 

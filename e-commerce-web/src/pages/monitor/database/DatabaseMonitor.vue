@@ -59,52 +59,26 @@
         </a-popconfirm>
       </div>
     </div>
-
     <a-card size="small" title="慢 SQL 趋势（条数 / 平均耗时）" class="block">
       <div ref="trendRef" class="chart"></div>
     </a-card>
 
-    <a-row :gutter="16" class="block">
-      <a-col :span="14">
-        <a-card size="small" title="Top 10 慢 SQL（按指纹聚合）">
-          <a-table :dataSource="top" :columns="topColumns" :pagination="false" row-key="fingerprint"
-                   size="small" :loading="topLoading">
-            <template #bodyCell="{ column, record }">
-              <template v-if="column.key === 'sqlText'">
-                <span class="sql-preview" :title="record.sqlText" @click="openSql(record)">
-                  {{ record.sqlText }}
-                </span>
-              </template>
-              <template v-else-if="column.key === 'avgCostMs'">
-                <span :class="{ danger: record.avgCostMs >= (overview.slowThresholdMs || 300) * 2 }">
-                  {{ record.avgCostMs }} ms
-                </span>
-              </template>
-              <template v-else-if="column.key === 'lastAt'">
-                {{ record.lastAt || '-' }}
-              </template>
-            </template>
-          </a-table>
-        </a-card>
-      </a-col>
-      <a-col :span="10">
-        <a-card size="small" title="表容量 Top 10">
-          <div ref="tableRef" class="chart"></div>
-        </a-card>
-      </a-col>
-    </a-row>
-
-    <a-card size="small" title="连接池状态（pending > 0 说明请求在排队拿连接）" class="block">
-      <a-table :dataSource="pools" :columns="poolColumns" :pagination="false" row-key="service"
-               size="small" :loading="poolLoading">
+    <a-card size="small" title="Top 10 慢 SQL（按指纹聚合）" class="block">
+      <a-table :dataSource="top" :columns="topColumns" :pagination="false" row-key="fingerprint"
+               size="small" :loading="topLoading">
         <template #bodyCell="{ column, record }">
-          <template v-if="column.key === 'pending'">
-            <a-tag :color="record.pending > 0 ? 'red' : 'green'">{{ record.pending }}</a-tag>
+          <template v-if="column.key === 'sqlText'">
+            <span class="sql-preview" style="width: 300px" :title="record.sqlText" @click="openSql(record)">
+              {{ record.sqlText }}
+            </span>
           </template>
-          <template v-else-if="column.key === 'available'">
-            <a-tag :color="record.available ? 'blue' : 'default'">
-              {{ record.available ? '实时' : '未暴露指标' }}
-            </a-tag>
+          <template v-else-if="column.key === 'avgCostMs'">
+            <span :class="{ danger: record.avgCostMs >= (overview.slowThresholdMs || 300) * 2 }">
+              {{ record.avgCostMs }} ms
+            </span>
+          </template>
+          <template v-else-if="column.key === 'lastAt'">
+            {{ record.lastAt || '-' }}
           </template>
         </template>
       </a-table>
@@ -121,16 +95,36 @@
       </div>
 
       <a-table :dataSource="detail.list" :columns="detailColumns" :pagination="pagination" row-key="id"
-                :scroll="{ x: 'max-content' }" :loading="detailLoading" @change="handleTableChange">
+                :loading="detailLoading" @change="handleTableChange">
         <template #bodyCell="{ column, record }">
           <template v-if="column.key === 'costMs'">
             <span :class="{ danger: record.costMs >= (overview.slowThresholdMs || 300) * 2 }">{{ record.costMs }} ms</span>
           </template>
           <template v-else-if="column.key === 'sqlText'">
-            <span class="sql-preview" :title="record.sqlText" @click="openSql(record)">{{ record.sqlText }}</span>
+            <span class="sql-preview sql-preview-limited" :title="record.sqlText" @click="openSql(record)">{{ record.sqlText }}</span>
           </template>
           <template v-else-if="column.key === 'action'">
             <a-button type="link" size="small" @click="openSql(record)">查看</a-button>
+          </template>
+        </template>
+      </a-table>
+    </a-card>
+
+    <a-card size="small" title="表容量 Top 10" class="block">
+      <div ref="tableRef" class="chart"></div>
+    </a-card>
+
+    <a-card size="small" title="连接池状态（pending > 0 说明请求在排队拿连接）" class="block">
+      <a-table :dataSource="pools" :columns="poolColumns" :pagination="false" row-key="service"
+               size="small" :loading="poolLoading">
+        <template #bodyCell="{ column, record }">
+          <template v-if="column.key === 'pending'">
+            <a-tag :color="record.pending > 0 ? 'red' : 'green'">{{ record.pending }}</a-tag>
+          </template>
+          <template v-else-if="column.key === 'available'">
+            <a-tag v-if="record.available" color="blue">实时</a-tag>
+            <a-tag v-else-if="record.noPool" color="default">无连接池（网关）</a-tag>
+            <a-tag v-else color="orange">指标未暴露</a-tag>
           </template>
         </template>
       </a-table>
@@ -195,32 +189,32 @@ const sqlVisible = ref(false)
 const currentSql = ref({})
 
 const topColumns = [
-  { title: 'SQL', key: 'sqlText', ellipsis: true },
-  { title: '服务', dataIndex: 'services', key: 'services', width: 180 },
-  { title: '次数', dataIndex: 'count', key: 'count', width: 70 },
-  { title: '平均耗时', key: 'avgCostMs', width: 100 },
-  { title: '最大耗时', dataIndex: 'maxCostMs', key: 'maxCostMs', width: 100, customRender: ({ text }) => `${text} ms` },
-  { title: '最近出现', key: 'lastAt', width: 160 },
+  { title: 'SQL', key: 'sqlText', width: 300 },
+  { title: '服务', dataIndex: 'services', key: 'services'},
+  { title: '次数', dataIndex: 'count', key: 'count' },
+  { title: '平均耗时', key: 'avgCostMs' },
+  { title: '最大耗时', dataIndex: 'maxCostMs', key: 'maxCostMs',  customRender: ({ text }) => `${text} ms` },
+  { title: '最近出现', key: 'lastAt'},
 ]
 
 const poolColumns = [
-  { title: '服务', dataIndex: 'service', key: 'service'},
-  { title: '活跃', dataIndex: 'active', key: 'active'},
+  { title: '服务', dataIndex: 'service', key: 'service', width: 250 },
+  { title: '活跃', dataIndex: 'active', key: 'active' },
   { title: '空闲', dataIndex: 'idle', key: 'idle' },
   { title: '等待', key: 'pending' },
   { title: '上限', dataIndex: 'max', key: 'max' },
-  { title: '数据源', key: 'available', width: 110 },
+  { title: '数据源', key: 'available' },
 ]
 
 const detailColumns = [
-  { title: '时间', dataIndex: 'createdAt', key: 'createdAt'},
-  { title: '服务', dataIndex: 'serviceName', key: 'serviceName'},
-  { title: 'Mapper 方法', dataIndex: 'mapperMethod', key: 'mapperMethod'},
+  { title: '时间', dataIndex: 'createdAt', key: 'createdAt' },
+  { title: '服务', dataIndex: 'serviceName', key: 'serviceName' },
+  { title: 'Mapper 方法', dataIndex: 'mapperMethod', key: 'mapperMethod' },
   { title: '类型', dataIndex: 'sqlType', key: 'sqlType' },
   { title: '耗时', key: 'costMs' },
   { title: '行数', dataIndex: 'rowCount', key: 'rowCount' },
   { title: 'SQL', key: 'sqlText' },
-  { title: '操作', key: 'action', width: 70 },
+  { title: '操作', key: 'action' },
 ]
 
 const trendRef = ref(null)
@@ -228,6 +222,7 @@ const tableRef = ref(null)
 let trendChart = null
 let tableChart = null
 let timer = null
+let resizeObserver = null
 
 function formatPercent(value) {
   return `${Number(value || 0).toFixed(2)}%`
@@ -418,12 +413,15 @@ onMounted(() => {
     loadOverview()
     loadTrend()
   }, 5000)
-  window.addEventListener('resize', handleResize)
+  // 只监听图表容器本身：窗口缩放、侧栏收起等都会引起容器尺寸变化
+  resizeObserver = new ResizeObserver(handleResize)
+  if (trendRef.value) resizeObserver.observe(trendRef.value)
+  if (tableRef.value) resizeObserver.observe(tableRef.value)
 })
 
 onBeforeUnmount(() => {
   if (timer) clearInterval(timer)
-  window.removeEventListener('resize', handleResize)
+  resizeObserver?.disconnect()
   trendChart?.dispose()
   tableChart?.dispose()
 })
@@ -475,6 +473,9 @@ onBeforeUnmount(() => {
 }
 .chart {
   height: 260px;
+  width: 100%;
+  /* 防止 canvas 停留在旧尺寸时把整页撑宽 */
+  overflow: hidden;
 }
 .filter {
   display: flex;
@@ -483,12 +484,15 @@ onBeforeUnmount(() => {
   margin-bottom: 12px;
   flex-wrap: wrap;
 }
-/* 不限制列宽：内容多宽就多宽，超出容器横向滚动 */
-:deep(.ant-table-content > table) {
-  min-width: 100%;
+/* 仅 SQL 列限宽 200px，其余列自适应铺满 */
+.sql-preview-limited {
+  width: 200px;
 }
 .sql-preview {
   display: inline-block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
   vertical-align: bottom;
   cursor: pointer;

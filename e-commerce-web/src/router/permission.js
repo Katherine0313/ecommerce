@@ -1,9 +1,8 @@
-// ==================== 导入路由实例 ====================
-// 必须导入同目录 index.js 导出的同一个 router 实例
-// 否则 beforeEach 守卫无法生效（守卫必须注册在使用的实例上）
-import router from './index.js'
+// ==================== 登录态 + 动态路由 + 页面权限守卫 ====================
+import router, { ensureDynamicRoutes } from './index.js'
 import { getToken, removeToken } from '@/utils/token'
 import { getCurrentUser, hasPermi } from '@/utils/auth'
+import { menuState, firstMenuPath } from '@/utils/menu'
 import { message } from 'ant-design-vue'
 
 /** 解析 JWT 的 exp（秒）；解析失败交给后续 payload 校验 */
@@ -19,65 +18,28 @@ function isTokenExpired(token) {
     }
 }
 
-/** 拼接父子路由路径 */
-function resolvePath(base, path) {
-    if (!path) return base || '/'
-    if (path.startsWith('/')) return path
-    if (path.startsWith(':')) return base || '/'
-    return `${base === '/' ? '' : base}/${path}`
-}
-
-/** 扁平化静态路由，收集需要登录、有组件的叶子页面 */
-function collectLeafRoutes(routes, basePath = '', acc = []) {
-    (routes || []).forEach((route) => {
-        if (!route || !route.path) return
-        const fullPath = resolvePath(basePath, route.path)
-        if (route.children && route.children.length) {
-            collectLeafRoutes(route.children, fullPath, acc)
-            return
-        }
-        if (route.component && route.meta?.isLogin && route.meta?.renderMenu !== false) {
-            acc.push({ path: fullPath, permission: route.meta.permission })
-        }
-    })
-    return acc
-}
-
-/**
- * 找第一个当前账号有权限的页面，避免缺少某个权限时在 /workplace 上死循环。
- * 返回 null 表示没有任何可访问页面。
- */
-function firstAccessiblePath(currentPath) {
-    const leaves = collectLeafRoutes(router.options.routes)
-    const target = leaves.find((route) =>
-        route.path !== currentPath
-        && (!route.permission || hasPermi(route.permission)))
-    return target ? target.path : null
-}
-
 /** 清掉 token 并记录原因，交给登录页展示 */
 function clearLogin(reason) {
     removeToken()
     sessionStorage.setItem('loginMessage', reason)
-    // 守卫里直接弹一次：被踢回登录页是同路由跳转，Login.vue 的 onMounted 不会重跑，
-    // 只靠 sessionStorage 拿不到提示，用户就只看到「登录成功」却不知道发生了什么。
+    // 守卫里直接弹一次：被踢回登录页是同路由跳转，Login.vue 的 onMounted 不会重跑
     try { message.warning(reason) } catch (e) { /* antd 未就绪时忽略 */ }
 }
 
 /**
- * 路由全局守卫(beforeEach:在每次路由跳转之前执行)
- * 作用：实现登录权限控制，防止未登录用户访问需要权限的页面
+ * 全局守卫：
+ * 1. 未登录只能访问常量路由；
+ * 2. 登录后先拉菜单注册动态路由，再按路由上的 permission 校验权限；
+ * 3. 权限不足时跳到该账号第一个可访问页面，避免死循环。
  */
-router.beforeEach((to, from, next) => {
-    // 从 sessionStorage 读取 token（用户登录成功后的身份凭证，关掉页面即失效）
+router.beforeEach(async (to, from, next) => {
     let token = getToken()
     // token 过期后先清掉，避免刷新页面时先闪一下后台再被 401 踢走
     if (token && isTokenExpired(token)) {
         clearLogin('登录已过期，请重新登录')
         token = null
     }
-    // 兼容历史 token：缺少 permissions 字段或不是管理员令牌时直接清掉，
-    // 否则权限校验永远失败，会在登录页/工作台之间无限重定向。
+    // 兼容历史 token：缺少 permissions 字段或不是管理员令牌时直接清掉
     if (token) {
         const user = getCurrentUser()
         if (!user || user.type !== 'admin' || !Array.isArray(user.permissions)) {
@@ -85,32 +47,63 @@ router.beforeEach((to, from, next) => {
             token = null
         }
     }
-    // 1. 已登录访问登录页：去第一个有权限的页面；没有可访问页面则退出登录
-    if (to.name === 'Login' && token) {
-        const fallback = firstAccessiblePath(to.path)
-        if (fallback) {
-            next(fallback)
+
+    // 未登录：只有常量路由里的页面可访问
+    if (!token) {
+        if (to.meta?.isLogin) {
+            next('/front/login')
         } else {
-            clearLogin('当前账号没有可访问的页面，请联系管理员')
             next()
         }
+        return
     }
-    // 2. 页面需要登录但没有 token：回登录页
-    else if (to.meta.isLogin && !token) {
-        next('/front/login')
+
+    // 已登录访问登录页：菜单就绪后去第一个可访问页面
+    if (to.name === 'Login') {
+        try {
+            await ensureDynamicRoutes()
+        } catch (e) {
+            clearLogin(e?.message || '菜单加载失败，请重新登录')
+            next()
+            return
+        }
+        const fallback = firstMenuPath() || '/workplace'
+        next(fallback)
+        return
     }
-    // 3. 已登录：细粒度权限校验（菜单 meta.permission）
-    else if (to.meta && to.meta.permission && !hasPermi(to.meta.permission)) {
-        const fallback = firstAccessiblePath(to.path)
-        if (fallback) {
+
+    // 已登录但动态路由还没注册：拉菜单 → 重新解析当前地址
+    if (!menuState.loaded) {
+        try {
+            await ensureDynamicRoutes()
+        } catch (e) {
+            clearLogin(e?.message || '菜单加载失败，请重新登录')
+            next('/front/login')
+            return
+        }
+        // 刷新深链接时此时才注册出真实路由，重新走一次匹配
+        if (to.path === '/workplace') {
+            const fallback = firstMenuPath()
+            if (fallback) {
+                next(fallback)
+                return
+            }
+        }
+        next({ ...to, replace: true })
+        return
+    }
+
+    // 页面级权限校验（权限码来自 admin_menu.perms）
+    if (to.meta?.permission && !hasPermi(to.meta.permission)) {
+        const fallback = firstMenuPath()
+        if (fallback && fallback !== to.path) {
             next(fallback)
         } else {
             clearLogin('当前账号没有可访问的页面，请联系管理员')
             next('/front/login')
         }
+        return
     }
-    // 4. 其他所有正常情况直接放行
-    else {
-        next()
-    }
+
+    next()
 })

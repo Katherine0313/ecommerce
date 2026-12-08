@@ -22,6 +22,8 @@ public class MenuVO {
     /** M 目录 / C 菜单 */
     private String type;
     private String path;
+    /** 前端组件路径（相对 src/pages，不含 .vue），动态路由用 */
+    private String component;
     /** 权限标识（按钮节点用于角色分配展示） */
     private String perms;
     private String icon;

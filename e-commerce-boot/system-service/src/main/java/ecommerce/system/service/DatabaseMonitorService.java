@@ -281,6 +281,9 @@ public class DatabaseMonitorService {
             row.put("pending", item.getOrDefault("poolPending", 0L));
             row.put("max", item.getOrDefault("poolMax", 0L));
             row.put("available", item.getOrDefault("poolAvailable", false));
+            // 网关没有数据源，本来就没有连接池，和“指标未暴露”区分开
+            row.put("noPool", !Boolean.TRUE.equals(item.getOrDefault("poolAvailable", false))
+                    && "gateway".equals(item.get("name")));
             list.add(row);
         }
         // 本服务实时值覆盖

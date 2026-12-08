@@ -50,6 +50,7 @@ public class AdminOrderController {
     }
 
     @Operation(summary = "订单详情（含明细与当前库存）")
+    @RequirePerm("order:order:detail")
     @GetMapping("/{id}")
     public Result<OrderVO> get(@PathVariable Long id) {
         return Result.success(adminOrderService.getOrder(id));

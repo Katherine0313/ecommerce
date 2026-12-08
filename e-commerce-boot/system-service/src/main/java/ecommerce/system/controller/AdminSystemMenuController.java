@@ -36,6 +36,12 @@ public class AdminSystemMenuController {
         this.adminMenuService = adminMenuService;
     }
 
+    @Operation(summary = "当前登录管理员可见的菜单树（动态路由用，不含按钮）")
+    @GetMapping("/my")
+    public Result<List<MenuVO>> myMenus() {
+        return Result.success(adminMenuService.myMenus());
+    }
+
     @Operation(summary = "全部菜单树（含按钮，仅启用，用于角色分配）")
     @RequirePerm("system:role:assign")
     @GetMapping("/tree")
