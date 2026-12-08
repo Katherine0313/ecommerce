@@ -47,6 +47,8 @@ public class WebMvcConfig implements WebMvcConfigurer {
             "/api/articles", "/api/articles/**",
             // 商品评价只读（商品详情页展示评价列表与星级统计，免登录）
             "/api/reviews", "/api/reviews/**",
+            // 前端 RUM 上报（sendBeacon，页面加载即上报，必然没有 token）
+            "/api/monitor/**",
 
             // ERP 订单同步接口使用独立的 X-Integration-Token，不走用户 JWT 和权限拦截
             "/api/integration/**",

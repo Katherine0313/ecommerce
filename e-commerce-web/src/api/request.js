@@ -1,6 +1,7 @@
 import axios from 'axios'
 import {message} from 'ant-design-vue'
 import {getToken, removeToken} from '@/utils/token'
+import {markRumRequestStart, reportRumApi} from '@/utils/rum'
 
 axios.defaults.baseURL = import.meta.env.VITE_API_BASE_URL
 axios.defaults.timeout = 10000
@@ -25,6 +26,7 @@ function handleUnauthorized(error) {
 // 请求拦截器
 axios.interceptors.request.use(
   config => {
+    markRumRequestStart(config)
     const token = getToken()
     if (token) {
       config.headers.Authorization = `Bearer ${token}`
@@ -36,8 +38,12 @@ axios.interceptors.request.use(
 
 // 响应拦截器
 axios.interceptors.response.use(
-  response => response,
+  response => {
+    reportRumApi(response.config, response.status)
+    return response
+  },
   error => {
+    reportRumApi(error.config, error.response && error.response.status)
     if (error.response) {
       switch (error.response.status) {
         case 400:

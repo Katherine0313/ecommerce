@@ -41,6 +41,7 @@
     "tinymce-i18n": "^26.1.12",
     "vue": "^3.2.47",
     "vue-router": "^4.1.6",
+    "web-vitals": "^4.2.4",
     "vue-ueditor-wrap": "^3.0.8"
   },
   "devDependencies": {

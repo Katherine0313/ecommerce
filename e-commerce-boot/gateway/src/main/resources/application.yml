@@ -68,7 +68,9 @@ spring:
             - id: system-service
               uri: lb://system-service
               predicates:
-                - Path=/api/admin/system,/api/admin/system/**,/api/admin/monitor/**
+                # /api/admin/system/**、/api/admin/monitor/**（后台监控页）
+                # /api/monitor/**（前端 RUM 上报，免登录，见 WebMvcConfig.EXCLUDE_AUTH_PATHS）
+                - Path=/api/admin/system,/api/admin/system/**,/api/admin/monitor/**,/api/monitor/**
 
             # ===== 商品域 → product-service =====
             - id: product-service
@@ -217,10 +219,18 @@ management:
   endpoints:
     web:
       exposure:
-        include: health,info,metrics
+        include: health,info,metrics,prometheus
   endpoint:
     health:
       show-details: never
+  metrics:
+    tags:
+      application: ${spring.application.name}
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true
+      slo:
+        http.server.requests: 100ms,300ms,1s
 
 # Swagger 文档聚合：一个入口 http://localhost:8080/swagger-ui.html，下拉切换各服务
 springdoc:

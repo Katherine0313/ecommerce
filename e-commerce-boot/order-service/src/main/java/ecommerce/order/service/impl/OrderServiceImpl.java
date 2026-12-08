@@ -46,6 +46,9 @@ import ecommerce.order.wechat.WeChatSubscribeMessageClient;
 import ecommerce.order.wechat.WeChatSubscribeMessageClient.SendResult;
 import ecommerce.task.MonitoredTask;
 import ecommerce.utils.UserContext;
+import io.micrometer.core.instrument.MeterRegistry;
+import jakarta.annotation.PostConstruct;
+import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
 import tools.jackson.databind.ObjectMapper;
 import org.springframework.http.HttpStatus;
@@ -102,6 +105,21 @@ public class OrderServiceImpl implements OrderService {
     private final FinanceReceiptService financeReceiptService;
     private final StockInternalClient stockClient;
     private final IntegrationOutboxService integrationOutboxService;
+
+    /** 业务指标：下单 / 支付 / 取消计数，随 /actuator/prometheus 暴露 */
+    @Resource
+    private MeterRegistry meterRegistry;
+
+    /** 启动即注册各标签组合，保证没有流量时面板也显示 0 而不是 No data */
+    @PostConstruct
+    void initBusinessMetrics() {
+        // 注意：指标名不能以 .created 结尾，OpenMetrics 把 * _created 当时间戳系列，Micrometer 会把后缀吃掉
+        meterRegistry.counter("ecommerce.order.placed", "channel", "normal");
+        meterRegistry.counter("ecommerce.order.amount", "channel", "normal");
+        meterRegistry.counter("ecommerce.order.paid");
+        meterRegistry.counter("ecommerce.order.cancelled", "reason", "user");
+        meterRegistry.counter("ecommerce.order.cancelled", "reason", "timeout");
+    }
 
     public OrderServiceImpl(OrderMapper orderMapper, OrderItemMapper orderItemMapper, ProductMapper productMapper,
                             ProductSkuMapper skuMapper,
@@ -318,6 +336,10 @@ public class OrderServiceImpl implements OrderService {
         if (!orderedProductIds.isEmpty()) {
             cartMapper.deleteByProducts(userId, orderedProductIds);
         }
+        // 业务指标：普通下单数与下单金额（真实口径按事务提交成功前的最终结果计）
+        meterRegistry.counter("ecommerce.order.placed", "channel", "normal").increment();
+        meterRegistry.counter("ecommerce.order.amount", "channel", "normal")
+                .increment(order.getPayAmount() == null ? 0D : order.getPayAmount().doubleValue());
         return getOrder(order.getId());
     }
 
@@ -423,6 +445,8 @@ public class OrderServiceImpl implements OrderService {
                 order.getOrderNo(), OrderStatusEnum.PENDING_SHIP.getCode(), now);
         // 支付成功后推「新订单提醒」给后台管理端（推送失败不影响主流程）
         pushNewOrderNotice(order);
+        // 业务指标：支付成功数（支付成功率 = paid / created 的 rate 比值）
+        meterRegistry.counter("ecommerce.order.paid").increment();
         return getOrder(id);
     }
 
@@ -477,6 +501,7 @@ public class OrderServiceImpl implements OrderService {
         // 取消订单退回券：未支付解锁；已支付取消伴随整单退款，已用券在有效期内返还
         couponMapper.releaseLockedByOrder(id);
         couponMapper.releaseUsedByOrder(id, LocalDateTime.now());
+        meterRegistry.counter("ecommerce.order.cancelled", "reason", "user").increment();
         return getOrder(id);
     }
 
@@ -545,6 +570,7 @@ public class OrderServiceImpl implements OrderService {
                 order.getOrderNo(), OrderStatusEnum.CANCEL.getCode(), now);
         // 超时关闭：退回锁定中的券
         couponMapper.releaseLockedByOrder(order.getId());
+        meterRegistry.counter("ecommerce.order.cancelled", "reason", "timeout").increment();
         return true;
     }
 

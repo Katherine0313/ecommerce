@@ -6,6 +6,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from prometheus_fastapi_instrumentator import Instrumentator
 
 from app.api.ai_chat import router as ai_chat_router
 from app.kb import embedding as kb_embedding
@@ -52,6 +53,11 @@ app.add_middleware(
 )
 
 app.include_router(ai_chat_router)
+
+# Prometheus 指标：暴露 /metrics（不写入 OpenAPI，也不用登录）
+Instrumentator(excluded_handlers=["/metrics", "/health"]).instrument(app).expose(
+    app, endpoint="/metrics", include_in_schema=False
+)
 
 
 @app.get("/health")

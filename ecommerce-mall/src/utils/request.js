@@ -2,6 +2,7 @@ import axios from 'axios'
 import router from '@/router/index.js'
 import { getToken, removeToken } from '@/utils/token.js'
 import { getAnonymousId } from '@/utils/anonymous.js'
+import { markRumRequestStart, reportRumApi } from '@/utils/rum'
 
 /**
  * 统一请求实例：走 Vite 代理到网关（/api -> http://127.0.0.1:8080）
@@ -15,6 +16,7 @@ const request = axios.create({
 // 请求头自动带 token（后端接受 Authorization: Bearer xxx）
 // AI 接口额外带 X-Anonymous-Id，支持未登录用户匿名使用
 request.interceptors.request.use((config) => {
+  markRumRequestStart(config)
   const token = getToken()
   if (token) config.headers.Authorization = `Bearer ${token}`
   if (config.url?.startsWith('/mall/ai/')) {
@@ -26,11 +28,13 @@ request.interceptors.request.use((config) => {
 // 响应拦截：成功直接返回 data，失败统一 reject
 request.interceptors.response.use(
   (res) => {
+    reportRumApi(res.config, res.status)
     const body = res.data
     if (body && body.success === false) return Promise.reject(body)
     return body ? body.data : res.data
   },
   (err) => {
+    reportRumApi(err.config, err.response?.status)
     const status = err.response?.status
     const url = err.config?.url || ''
     // 登录/注册接口的 401 是「密码或验证码错误」，交给登录页提示，不当作登录态失效

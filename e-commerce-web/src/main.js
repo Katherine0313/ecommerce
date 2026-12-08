@@ -16,6 +16,7 @@ import '@/theme/index.less';
 import { AuthPlugin, IconfontPlugin } from '@/plugins';
 import lazy from '@/directives/lazy';
 import permission from '@/directives/permission';
+import { initRum } from '@/utils/rum';
 
 // 发版后旧页面再懒加载 chunk 会 404（旧 hash 文件已被新版本覆盖），
 // 这里自动刷新一次拿最新 index.html；sessionStorage 标记防止刷新死循环。
@@ -60,6 +61,7 @@ app.use(IconfontPlugin, {
 app.config.errorHandler = function (err) {
   console.error('未捕获的异常，', err);
 };
+initRum({ app, router, vitals: false });
 app.mount('#stepin-app');
 
 // 首屏加载层：等首条路由解析完成（页面真正可渲染）后再淡出，避免白屏闪烁

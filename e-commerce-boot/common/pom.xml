@@ -50,6 +50,11 @@
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-actuator</artifactId>
 		</dependency>
+		<!-- Prometheus 注册表：把 Micrometer 指标暴露为 /actuator/prometheus，供 Prometheus 抓取 -->
+		<dependency>
+			<groupId>io.micrometer</groupId>
+			<artifactId>micrometer-registry-prometheus</artifactId>
+		</dependency>
 		<!-- JDBC：JdbcOperationLogRecorder 用 JdbcTemplate 直写 operation_log -->
 		<dependency>
 			<groupId>org.springframework</groupId>

@@ -13,3 +13,5 @@ langgraph>=1.0
 openpyxl>=3.1
 # FastAPI  multipart 表单（知识库 Excel 上传接口）
 python-multipart>=0.0.9
+# Prometheus 指标：/metrics 暴露请求量/延迟，供监控抓取
+prometheus-fastapi-instrumentator>=7.0

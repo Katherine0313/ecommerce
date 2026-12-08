@@ -13,7 +13,8 @@ import java.util.List;
 /**
  * 商品 VO（C 端浏览）。
  * <p>
- * 单规格：价格/库存直接挂在商品上，不做 SKU。cost_price 是后台字段，C 端不下发。
+ * 价格/库存有两套来源：多规格商品用 skus（商品级 price/stock 为聚合后的兜底值），
+ * 单规格商品直接用商品级 price/stock，此时 skus 为空。cost_price 是后台字段，C 端不下发。
  */
 @Data
 @Builder

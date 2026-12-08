@@ -55,6 +55,8 @@ deploy/.env
 
 ### 运行期生成 ###
 upload/
+# 监控数据（Prometheus TSDB / Grafana 状态）
+deploy/monitoring-data/
 
 ### 本地临时文件 / 日志 / 打包产物 ###
 .local/

@@ -22,6 +22,8 @@ import ecommerce.order.vo.SeckillOrderVO;
 import ecommerce.order.vo.SeckillQueueResultVO;
 import ecommerce.order.vo.SeckillQueueVO;
 import ecommerce.utils.UserContext;
+import io.micrometer.core.instrument.MeterRegistry;
+import jakarta.annotation.PostConstruct;
 import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.ObjectProvider;
@@ -93,6 +95,18 @@ public class CouponSeckillServiceImpl implements CouponSeckillService {
     /** 开关关闭时生产者 Bean 不存在，用 ObjectProvider 容忍 */
     @Autowired
     private ObjectProvider<SeckillMessageProducer> producerProvider;
+    /** 业务指标：秒杀请求结果分布（success/sold_out/repeat/closed/busy/mq_failed） */
+    @Resource
+    private MeterRegistry meterRegistry;
+
+    /** 启动即注册所有结果标签，保证没有秒杀流量时面板也显示 0 */
+    @PostConstruct
+    void initSeckillMetrics() {
+        for (String result : List.of("success", "queued", "sold_out", "repeat",
+                "closed", "not_found", "busy", "mq_failed")) {
+            meterRegistry.counter("ecommerce.seckill.request", "result", result);
+        }
+    }
 
     @Override
     public PageVO<SeckillCouponVO> list(int page, int pageSize) {
@@ -141,11 +155,14 @@ public class CouponSeckillServiceImpl implements CouponSeckillService {
         }
         for (int i = 0; i < MAX_RETRY; i++) {
             try {
-                return transactionTemplate.execute(status -> doCreateOrder(couponId, userId));
+                SeckillOrderVO order = transactionTemplate.execute(status -> doCreateOrder(couponId, userId));
+                meterRegistry.counter("ecommerce.seckill.request", "result", "success").increment();
+                return order;
             } catch (StockConflictException ignored) {
                 // 版本冲突：事务已回滚，重开事务重试
             }
         }
+        meterRegistry.counter("ecommerce.seckill.request", "result", "sold_out").increment();
         throw new BusinessException(HttpStatus.BAD_REQUEST, "手慢了，库存不足");
     }
 
@@ -391,9 +408,15 @@ public class CouponSeckillServiceImpl implements CouponSeckillService {
         LocalDateTime now = LocalDateTime.now();
         Coupon coupon = couponMapper.findSeckillById(couponId);
         if (coupon == null) {
+            meterRegistry.counter("ecommerce.seckill.request", "result", "not_found").increment();
             throw new BusinessException(HttpStatus.NOT_FOUND, "秒杀券不存在");
         }
-        assertActivityOpen(coupon, now);
+        try {
+            assertActivityOpen(coupon, now);
+        } catch (BusinessException e) {
+            meterRegistry.counter("ecommerce.seckill.request", "result", "closed").increment();
+            throw e;
+        }
 
         // 1. 懒加载库存：多实例并发只有一个能写入，天然安全
         warmUpStock(coupon, now);
@@ -406,12 +429,15 @@ public class CouponSeckillServiceImpl implements CouponSeckillService {
             deducted = deductStock(couponId, userId);
         }
         if (deducted == null || deducted == -1) {
+            meterRegistry.counter("ecommerce.seckill.request", "result", "busy").increment();
             throw new BusinessException(HttpStatus.SERVICE_UNAVAILABLE, "系统繁忙，请稍后重试");
         }
         if (deducted == -2) {
+            meterRegistry.counter("ecommerce.seckill.request", "result", "sold_out").increment();
             throw new BusinessException(HttpStatus.BAD_REQUEST, "手慢了，库存不足");
         }
         if (deducted == -3) {
+            meterRegistry.counter("ecommerce.seckill.request", "result", "repeat").increment();
             throw new BusinessException(HttpStatus.BAD_REQUEST, "每个用户只能购买一次");
         }
 
@@ -428,8 +454,10 @@ public class CouponSeckillServiceImpl implements CouponSeckillService {
             // 投递失败：预扣必须还回去，否则少卖
             compensateSeckill(couponId, userId);
             completeQueueResult(requestId, userId, SeckillQueueStatus.FAILED, null, "系统繁忙，请稍后重试");
+            meterRegistry.counter("ecommerce.seckill.request", "result", "mq_failed").increment();
             throw new BusinessException(HttpStatus.SERVICE_UNAVAILABLE, "系统繁忙，请稍后重试");
         }
+        meterRegistry.counter("ecommerce.seckill.request", "result", "queued").increment();
         return SeckillQueueVO.builder()
                 .requestId(requestId)
                 .status(SeckillQueueStatus.QUEUED)
@@ -487,14 +515,22 @@ public class CouponSeckillServiceImpl implements CouponSeckillService {
         LocalDateTime now = LocalDateTime.now();
         Coupon coupon = couponMapper.findSeckillById(couponId);
         if (coupon == null) {
+            meterRegistry.counter("ecommerce.seckill.request", "result", "not_found").increment();
             throw new BusinessException(HttpStatus.NOT_FOUND, "秒杀券不存在");
         }
-        assertActivityOpen(coupon, now);
+        try {
+            assertActivityOpen(coupon, now);
+        } catch (BusinessException e) {
+            meterRegistry.counter("ecommerce.seckill.request", "result", "closed").increment();
+            throw e;
+        }
         if (seckillOrderMapper.countByCouponIdAndUserId(couponId, userId) > 0) {
+            meterRegistry.counter("ecommerce.seckill.request", "result", "repeat").increment();
             throw new BusinessException(HttpStatus.BAD_REQUEST, "每个用户只能购买一次");
         }
         Coupon stock = couponMapper.findStock(couponId);
         if (stock == null || stock.getRemainQuantity() == null || stock.getRemainQuantity() <= 0) {
+            meterRegistry.counter("ecommerce.seckill.request", "result", "sold_out").increment();
             throw new BusinessException(HttpStatus.BAD_REQUEST, "库存不足");
         }
         if (couponMapper.decreaseSeckillStock(couponId, stock.getVersion()) == 0) {
@@ -513,6 +549,7 @@ public class CouponSeckillServiceImpl implements CouponSeckillService {
         try {
             seckillOrderMapper.insert(order);
         } catch (DuplicateKeyException e) {
+            meterRegistry.counter("ecommerce.seckill.request", "result", "repeat").increment();
             throw new BusinessException(HttpStatus.BAD_REQUEST, "每个用户只能购买一次");
         }
         return toOrderVO(order);

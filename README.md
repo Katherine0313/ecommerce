@@ -41,7 +41,7 @@ GitHub：<https://github.com/Katherine0313/ecommerce.git>
 <tr><td>财务与报表</td><td>收款账户、收款单审核与导出、营业额卡片、折线报表及销售统计</td></tr>
 <tr><td>权限与安全</td><td>管理员、角色、菜单及按钮级 RBAC 权限，用户 / 管理员双身份 JWT、图形验证码、登录失败锁定、内部接口令牌鉴权</td></tr>
 <tr><td>操作审计</td><td>AOP 操作日志采集、登录日志、条件查询及 CSV / Excel 导出</td></tr>
-<tr><td>系统监控</td><td>主机、JVM、容器与中间件健康监控，Redis 缓存监控，MySQL、连接池与慢 SQL 监控，在线用户强制下线，动态定时任务与执行记录</td></tr>
+<tr><td>系统监控</td><td>指标由 Prometheus 采集、Grafana 可视化:主机、JVM、容器与中间件健康监控，Redis 缓存监控，MySQL、连接池与慢 SQL 监控，公网拨测与告警（支持 SMTP 邮件外发）</td></tr>
 <tr><td>系统管理</td><td>接口文档同步与维护、数据库表查看与优化、数据库备份、下载及删除</td></tr>
 <tr><td>AI 协同</td><td>商品、库存、订单及售后内部查询接口，通过 <code>X-Internal-Token</code> 供 Python AI 工具安全调用</td></tr>
 </table>

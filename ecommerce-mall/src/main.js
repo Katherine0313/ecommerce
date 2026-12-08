@@ -9,6 +9,7 @@ import './style/index.css'
 
 import App from './App.vue'
 import router from './router'
+import { initRum } from './utils/rum'
 
 const app = createApp(App)
 
@@ -16,5 +17,7 @@ const app = createApp(App)
 app.use(ElementPlus)
 app.use(createPinia())
 app.use(router)
+
+initRum({ app, router, vitals: true })
 
 app.mount('#app')
