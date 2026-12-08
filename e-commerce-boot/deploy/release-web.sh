@@ -126,4 +126,4 @@ fi
 # 只保留最近 N 份备份
 run ssh "$SERVER" "ls -1dt '$BACKUP_ROOT/$SITE.bak.'* 2>/dev/null | tail -n +$((KEEP_BACKUPS + 1)) | xargs -r rm -rf"
 
-echo "==> 完成：$WEB_ROOT（https://$(basename "$WEB_ROOT")）"
+echo "==> 完成：$WEB_ROOT（https://www.$(basename "$WEB_ROOT")）"

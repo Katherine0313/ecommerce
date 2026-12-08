@@ -477,15 +477,6 @@ const routes = [
                 component: () => import('@/pages/monitor/server/ServerMonitor.vue'),
             },
             {
-                path: 'online',
-                name: 'MonitorOnline',
-                meta: {
-                    title: '在线用户',
-                    permission: 'monitor:online:list',
-                },
-                component: () => import('@/pages/monitor/online/OnlineUserList.vue'),
-            },
-            {
                 path: 'cache',
                 name: 'MonitorCache',
                 meta: {
@@ -493,6 +484,15 @@ const routes = [
                     permission: 'monitor:cache:list',
                 },
                 component: () => import('@/pages/monitor/cache/CacheMonitor.vue'),
+            },
+            {
+                path: 'database',
+                name: 'MonitorDatabase',
+                meta: {
+                    title: '数据库监控',
+                    permission: 'monitor:db:list',
+                },
+                component: () => import('@/pages/monitor/database/DatabaseMonitor.vue'),
             },
             {
                 path: 'task',
@@ -504,13 +504,13 @@ const routes = [
                 component: () => import('@/pages/monitor/task/TaskList.vue'),
             },
             {
-                path: 'database',
-                name: 'MonitorDatabase',
+                path: 'online',
+                name: 'MonitorOnline',
                 meta: {
-                    title: '数据库监控',
-                    permission: 'monitor:db:list',
+                    title: '在线用户',
+                    permission: 'monitor:online:list',
                 },
-                component: () => import('@/pages/monitor/database/DatabaseMonitor.vue'),
+                component: () => import('@/pages/monitor/online/OnlineUserList.vue'),
             }
         ]
     },

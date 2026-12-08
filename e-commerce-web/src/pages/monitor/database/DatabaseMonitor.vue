@@ -1,31 +1,31 @@
 <template>
   <div>
     <a-row :gutter="16">
-      <a-col :span="4">
+      <a-col :xs="12" :sm="8" :md="8" :lg="6" :xl="4">
         <a-card size="small" title="数据库连接">
           <div class="metric">{{ overview.threadsConnected ?? '-' }} / {{ overview.maxConnections ?? '-' }}</div>
           <div class="sub">运行中 {{ overview.threadsRunning ?? '-' }} · 使用率 {{ formatPercent(overview.connectionUsagePercent) }}</div>
         </a-card>
       </a-col>
-      <a-col :span="4">
+      <a-col :xs="12" :sm="8" :md="8" :lg="6" :xl="4">
         <a-card size="small" title="QPS">
           <div class="metric">{{ overview.qps ?? 0 }}</div>
           <div class="sub">缓冲池命中率 {{ formatPercent(overview.bufferHitRate) }}</div>
         </a-card>
       </a-col>
-      <a-col :span="4">
+      <a-col :xs="12" :sm="8" :md="8" :lg="6" :xl="4">
         <a-card size="small" title="今日慢 SQL">
           <div class="metric" :class="{ danger: (overview.todaySlowSql || 0) > 0 }">{{ overview.todaySlowSql ?? 0 }}</div>
           <div class="sub">阈值 {{ overview.slowThresholdMs ?? 300 }} ms · 累计 {{ overview.slowQueriesTotal ?? 0 }}</div>
         </a-card>
       </a-col>
-      <a-col :span="4">
+      <a-col :xs="12" :sm="8" :md="8" :lg="6" :xl="4">
         <a-card size="small" title="库表 / 容量">
           <div class="metric">{{ overview.tableCount ?? 0 }}</div>
           <div class="sub">{{ overview.totalSizeHuman || '-' }}</div>
         </a-card>
       </a-col>
-      <a-col :span="4">
+      <a-col :xs="12" :sm="8" :md="8" :lg="6" :xl="4">
         <a-card size="small" title="采集 / 丢弃">
           <div class="metric">{{ overview.collector?.recorded ?? 0 }}</div>
           <div class="sub" :class="{ danger: (overview.collector?.dropped || 0) > 0 }">
@@ -33,7 +33,7 @@
           </div>
         </a-card>
       </a-col>
-      <a-col :span="4">
+      <a-col :xs="12" :sm="8" :md="8" :lg="6" :xl="4">
         <a-card size="small" title="服务端慢日志">
           <div class="metric">{{ overview.slowQueryLog ? '已开启' : '未开启' }}</div>
           <div class="sub">long_query_time {{ overview.longQueryTime || '-' }}s</div>
@@ -42,7 +42,7 @@
     </a-row>
 
     <div class="toolbar">
-      <a-space>
+      <div class="toolbar-left">
         <a-select v-model:value="query.hours" style="width: 120px" @change="reloadAll">
           <a-select-option :value="1">近 1 小时</a-select-option>
           <a-select-option :value="6">近 6 小时</a-select-option>
@@ -50,14 +50,14 @@
           <a-select-option :value="168">近 7 天</a-select-option>
         </a-select>
         <span class="tip">口径：Java 侧 SQL 执行耗时（含网络往返），不含连接池等待；详情见「连接池状态」的 pending</span>
-      </a-space>
-      <a-space>
+      </div>
+      <div class="toolbar-right">
         <a-button :loading="loading" @click="reloadAll">刷新</a-button>
         <a-popconfirm title="将删除早于保留期的慢 SQL 记录，确定继续？" ok-text="确定清空" ok-type="danger"
                       @confirm="handleClear">
           <a-button v-permission="'monitor:db:clear'" danger>清空历史</a-button>
         </a-popconfirm>
-      </a-space>
+      </div>
     </div>
 
     <a-card size="small" title="慢 SQL 趋势（条数 / 平均耗时）" class="block">
@@ -121,7 +121,7 @@
       </div>
 
       <a-table :dataSource="detail.list" :columns="detailColumns" :pagination="pagination" row-key="id"
-               size="small" :loading="detailLoading" @change="handleTableChange">
+                :scroll="{ x: 'max-content' }" :loading="detailLoading" @change="handleTableChange">
         <template #bodyCell="{ column, record }">
           <template v-if="column.key === 'costMs'">
             <span :class="{ danger: record.costMs >= (overview.slowThresholdMs || 300) * 2 }">{{ record.costMs }} ms</span>
@@ -144,7 +144,7 @@
         <span>{{ currentSql.costMs }} ms</span>
         <span>指纹 {{ currentSql.sqlFingerprint }}</span>
       </div>
-      <pre class="sql-full">{{ currentSql.sqlText }}</pre>
+      <pre>{{ currentSql.sqlText }}</pre>
     </a-modal>
   </div>
 </template>
@@ -204,22 +204,22 @@ const topColumns = [
 ]
 
 const poolColumns = [
-  { title: '服务', dataIndex: 'service', key: 'service' },
-  { title: '活跃', dataIndex: 'active', key: 'active', width: 80 },
-  { title: '空闲', dataIndex: 'idle', key: 'idle', width: 80 },
-  { title: '等待', key: 'pending', width: 80 },
-  { title: '上限', dataIndex: 'max', key: 'max', width: 80 },
+  { title: '服务', dataIndex: 'service', key: 'service'},
+  { title: '活跃', dataIndex: 'active', key: 'active'},
+  { title: '空闲', dataIndex: 'idle', key: 'idle' },
+  { title: '等待', key: 'pending' },
+  { title: '上限', dataIndex: 'max', key: 'max' },
   { title: '数据源', key: 'available', width: 110 },
 ]
 
 const detailColumns = [
-  { title: '时间', dataIndex: 'createdAt', key: 'createdAt', width: 165 },
-  { title: '服务', dataIndex: 'serviceName', key: 'serviceName', width: 140 },
-  { title: 'Mapper 方法', dataIndex: 'mapperMethod', key: 'mapperMethod', width: 240, ellipsis: true },
-  { title: '类型', dataIndex: 'sqlType', key: 'sqlType', width: 80 },
-  { title: '耗时', key: 'costMs', width: 90 },
-  { title: '行数', dataIndex: 'rowCount', key: 'rowCount', width: 70 },
-  { title: 'SQL', key: 'sqlText', ellipsis: true },
+  { title: '时间', dataIndex: 'createdAt', key: 'createdAt'},
+  { title: '服务', dataIndex: 'serviceName', key: 'serviceName'},
+  { title: 'Mapper 方法', dataIndex: 'mapperMethod', key: 'mapperMethod'},
+  { title: '类型', dataIndex: 'sqlType', key: 'sqlType' },
+  { title: '耗时', key: 'costMs' },
+  { title: '行数', dataIndex: 'rowCount', key: 'rowCount' },
+  { title: 'SQL', key: 'sqlText' },
   { title: '操作', key: 'action', width: 70 },
 ]
 
@@ -406,6 +406,11 @@ function renderTables() {
   })
 }
 
+function handleResize() {
+  trendChart?.resize()
+  tableChart?.resize()
+}
+
 onMounted(() => {
   reloadAll()
   // 指标卡与趋势 5 秒刷新，明细表只在用户操作时刷新，避免打断查看
@@ -413,10 +418,12 @@ onMounted(() => {
     loadOverview()
     loadTrend()
   }, 5000)
+  window.addEventListener('resize', handleResize)
 })
 
 onBeforeUnmount(() => {
   if (timer) clearInterval(timer)
+  window.removeEventListener('resize', handleResize)
   trendChart?.dispose()
   tableChart?.dispose()
 })
@@ -442,7 +449,24 @@ onBeforeUnmount(() => {
   gap: 12px;
   flex-wrap: wrap;
 }
+.toolbar-left {
+  display: flex;
+  align-items: center;
+  flex: 1 1 auto;
+  min-width: 0;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.toolbar-right {
+  display: flex;
+  align-items: center;
+  flex: 0 0 auto;
+  gap: 12px;
+  margin-left: auto;
+}
 .tip {
+  flex: 1 1 260px;
+  min-width: 0;
   color: #999;
   font-size: 12px;
 }
@@ -459,11 +483,12 @@ onBeforeUnmount(() => {
   margin-bottom: 12px;
   flex-wrap: wrap;
 }
+/* 不限制列宽：内容多宽就多宽，超出容器横向滚动 */
+:deep(.ant-table-content > table) {
+  min-width: 100%;
+}
 .sql-preview {
   display: inline-block;
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
   white-space: nowrap;
   vertical-align: bottom;
   cursor: pointer;
@@ -477,13 +502,5 @@ onBeforeUnmount(() => {
   font-size: 12px;
   margin-bottom: 12px;
 }
-.sql-full {
-  background: #f6f8fa;
-  border-radius: 6px;
-  padding: 12px;
-  white-space: pre-wrap;
-  word-break: break-all;
-  max-height: 420px;
-  overflow: auto;
-}
+
 </style>
